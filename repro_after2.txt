@@ -1,0 +1,8 @@
+1. UHID leaks: [ID] admitted
+2. partial DOB: [ORG]: [DATE]
+3. dose destroyed: Metoprolol 50 mg daily reviewed by [NAME]
+4. landline caught: True
+5. age 'for': Referred for 60-69-year-old male
+6. n=5 band: 5-9 | recovery: {}
+7. true improved=5, published: Suppressed | band: High >70%
+8. rogue requester rejected: Peer query rejected: Requester 'Rogue Clinic' is not a registered hospital in federation

@@ -1,0 +1,7 @@
+1. Angina query matches 'Fracture of femur + CKD Stage 3': False
+2. Type 2 Diabetes query matches Type 1 Diabetes: False
+3. Peer headline: 5-9 similar cases: High >70% improved; median recovery 10 days; most used: Metoprolol (5-9 cases); treatment changed in <3 cases.
+   hospital field: Hospital A | improved_rate: None
+4. Phone '98450 12345' caught by regex: True
+4. Phone '98450-12345' caught by regex: True
+4. Phone '+91 98450 12345' caught by regex: True
