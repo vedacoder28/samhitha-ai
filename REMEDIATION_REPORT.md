@@ -1,11 +1,12 @@
 # Remediation Report: Fed-AgentGEO (SAMHITA-AI)
 
 ## Executive Summary
-This report documents the end-to-end remediation of the Fed-AgentGEO clinical decision support codebase based on the remediation directives R1 through R5, as well as the independent reviewer (Claude) verification findings. All identified architectural, statistical, cryptographic, and clinical defects were remediated following strict Test-Driven Development (TDD).
+This report documents the end-to-end remediation of the Fed-AgentGEO clinical decision support codebase based on the remediation directives R1 through R5, as well as the independent reviewer (Claude) verification findings across Round 2 and Round 3. All identified architectural, statistical, cryptographic, and clinical defects were remediated following strict Test-Driven Development (TDD).
 
 - **Initial Test Baseline:** 70 passed tests.
 - **Round 1 Suite:** 122 passed tests.
-- **Final Test Suite (Round 2 Post-Review):** 131 passed tests (0 failures, 100% green across all modules).
+- **Round 2 Suite:** 131 passed tests.
+- **Final Test Suite (Round 3 Final Pass):** 137 passed tests (0 failures, 100% green across all modules).
 - **Python Runtime:** Python 3.13.7.
 - **spaCy Model:** `en_core_web_sm` (real model verified).
 - **Cryptographic Engine:** `cryptography>=42` (Ed25519 query authentication).
@@ -25,32 +26,47 @@ The four baseline defect checks from `repro_findings.py` were evaluated before r
 
 ---
 
-## 2. Reviewer Findings Before and After (Round 2 Post-Review)
+## 2. Reviewer Findings Before and After (Round 2 & Round 3 Verification)
 
-An independent code-level evaluation by Claude identified regressions and edge-case leaks captured in `repro_findings2.py`. All 8 items have been resolved and verified (`repro_after2.txt`):
+Evaluations by Claude identified regressions and edge-case leaks captured in `repro_findings2.py`. All items have been resolved and verified in `repro_after2.txt`:
 
 | # | Check / Issue | Before Reviewer Fixes | After Reviewer Fixes (`repro_after2.txt`) | Remediation Detail |
 |---|---|---|---|---|
 | 1 | **UHID & Patient ID Leaks** | `UHID 44112233 admitted` *(Leaked)* | `[ID] admitted` | Added comprehensive `ID_PATTERN` matching UHID, MRN, PT ID, Case ID before phone regex. |
-| 2 | **Partial Date Scrubbing** | `04/2018` leaked | `[ORG]: [DATE]` (scrubbed) | Added Month-Year partial dates (e.g. `March 1962`, `04/2018`) to `DATE_PATTERN`. |
-| 3 | **Dose Swallowing by Address Regex** | `Metoprolol [LOCATION] Sharma` *(Dose destroyed)* | `Metoprolol 50 mg daily reviewed by [NAME]` | Removed `Dr` from address street suffixes; excluded dosage units (`mg`, `daily`, etc.) between numbers and street markers; placed `DOCTOR_PATTERN` before address. |
-| 4 | **Parenthesized & Landline Phones** | `call (080) 23456789` -> `False` | `True` | Added parenthesized STD codes `(080)`, 4-4 landlines `044 2812 3456`, and dot formats `98450.12345`. |
-| 5 | **Age Scrubber "for" Preposition** | `Referred for 64-year-old male` -> `64` leaked | `Referred for 60-69-year-old male` | Duration prepositions only apply when explicit age suffixes (`-year-old`, `yo`, gender indicators) are absent. |
-| 6 | **5-9 Case Cohort Quantile Leaks** | `n=5 \| recovery: {median: 9.0, p25: 7.0, p75: 14.0, n: 5}` *(Cohort size and individual days leaked)* | `5-9 \| recovery: {}` | Withheld quantiles and cohort size $n$ from `recovery_days` when $n < 10$. |
+| 2 | **Partial Date Scrubbing** | `04/2018`, `Mar-62`, `Mar 62` leaked | `[ORG]: [DATE]` (scrubbed) | Added Month-Year partial dates (e.g. `March 1962`, `Mar-62`, `Mar 62`, `04/2018`) to `DATE_PATTERN`. |
+| 3 | **Dose Swallowing by Address Regex** | `Metoprolol [LOCATION] Sharma` *(Dose destroyed)* | `Metoprolol 50 mg daily reviewed by [NAME]` | Excluded dosage units (`mg`, `daily`, etc.) from address pattern; moved `DOCTOR_PATTERN` ahead in precedence. |
+| 4 | **Parenthesized & Landline Phones** | `call (080) 23456789` -> `False` | `True` | Added parenthesized STD codes `(080)`, 4-4 landlines `044 2812 3456`. Dot phone restricted to `[6-9]` mobile 10-digits or cued. |
+| 5 | **Age Scrubber "for" Preposition & "years of age"** | `Referred for 64-year-old male` -> `64` leaked | `Referred for 60-69-year-old male` | Handled duration prepositions; added `"N years of age"` and `"N yrs of age"`. Preserved disease duration `"8 years of diabetes"`. |
+| 6 | **5-9 Case Cohort Quantile & Headline Leaks** | `n=5 \| recovery: {median: 9.0, p25: 7.0, ...}` | `5-9 \| recovery: {}` | Withheld quantiles and cohort size $n$ from `recovery_days` when $n < 10$. Replaced median with `"recovery time withheld"`. Outcomes published as `"Suppressed"`. |
 | 7 | **Misleading Complement Suppression** | 5 improved out of 6 -> `<3` *(Misleading label)* | `Suppressed` | `_suppress_count` now labels complement suppression as `"Suppressed"` rather than misleading `"<3"`. |
-| 8 | **Rogue Requester Enrolment** | Rogue clinic authenticated (`True = accepted`) | `Peer query rejected: Requester 'Rogue Clinic' is not a registered hospital in federation` | `verify_peer_query` strictly rejects requesters not pre-registered in federation registry. |
+| 8 | **Rogue Requester Enrolment & Validation** | Rogue clinic authenticated (`True = accepted`) | `Peer query rejected: Requester 'Rogue Clinic' is not a registered hospital in federation` | `verify_peer_query` strictly rejects requesters not in `config.HOSPITALS`. `ScrubbedQuery.__post_init__` strictly validates `requester` raising `ValueError`. |
 
 ---
 
-## 3. Milestone Remediation Table
+## 3. Round 3 Final Remediation Details
 
-| Milestone | Remediation Directive | Key Implementation Changes | Tests Added / Modified | Before/After Evidence |
-|---|---|---|---|---|
-| **R1** | **Clinical Matching & Hospital Attribution** | 1. Created `src/node/dx_vocab.py` with 62 distinct clinical concepts and word-boundary `normalize()`.<br>2. Removed substring token matching and old synonym dict from `similarity.py`.<br>3. Added `dx_concept` and `comorbidity_concepts_csv` columns with guarded SQLite migration and backfill.<br>4. Replaced similarity formula with $W_{\text{DX}}=0.5, W_{\text{COM}}=0.3, W_{\text{AGE}}=0.2$ and `MATCH_SIM_THRESHOLD=0.55`.<br>5. Added `explain_match` and updated Tab 2 primary diagnosis to concept selectbox and comorbidity multiselect.<br>6. Excluded unmapped cases from federation.<br>7. Provided explicit node hospital parameter to `group_summary()`. | `tests/test_matching.py` (12 tests) | Before: "af" matched "after", "Angina" matched "Femur fracture".<br>After: All 12 matching tests pass green; distinct peer citation tags verified. |
-| **R2** | **Disclosure Control, Ranking & Pooled XAI** | 1. Created `src/node/disclosure.py` with `build_peer_view()` enforcing 3 tiers: $n<5$ (ineligible), $5 \le n < 10$ (bands `"5-9"`, `"Low/Moderate/High"`), $n \ge 10$ (exact $n$, 5-point rounding).<br>2. Implemented cell-and-complement count suppression (`"<3"` for small cells, `"Suppressed"` for complement suppression).<br>3. Published Wilson lower confidence bound `outcome_lcb` (z=1.96) and removed exact `improved_rate` from peer responses.<br>4. Built recursive schema validator rejecting forbidden keys at any depth.<br>5. Implemented query budget rate limiter (`QUERY_BUDGET_PER_HOUR=30`) with audit logging.<br>6. Updated peer ranking to prioritize volume and stability via `outcome_lcb`.<br>7. Pooled XAI across local node and eligible peers with per-hospital attribution. | `tests/test_disclosure.py` (8 tests) | Before: Raw counts in headline; exact rate revealed; 5/5 beat 24/30.<br>After: All 8 disclosure tests pass; Wilson LCB ensures 24/30 beats 5/5; nested leaks rejected. |
-| **R3** | **Privacy Engine & Real NER** | 1. Refined `PHONE_PATTERN` to capture spaced/hyphenated Indian/international phones, parenthesized STD codes, and dot separators.<br>2. Added `DOCTOR_PATTERN` before address pattern to prevent clinical notes destroying physician names.<br>3. Excluded clinical dosage units from `ADDRESS_PATTERN` to prevent swallowed doses.<br>4. Implemented `eponym_context` in `src/privacy/vocab.py` and `src/privacy/engine.py` distinguishing patient surnames from medical conditions (e.g. `Bell` vs `Bell's palsy`).<br>5. Added digit-normalized phone/ID matching and email checks in `leak_detector.py`.<br>6. Changed missing spaCy behavior to fail closed (`ner_available=False`, `share_status="blocked"`) without raising `RuntimeError`. | `tests/test_privacy.py` (22 tests)<br>`tests/test_ner_real.py` (2 tests)<br>`tests/test_remediation_r2.py` (9 tests) | Before: Phone formats missed; "50 mg" swallowed as location; "for" skipped ages; leaks allowed sharing.<br>After: 33 privacy and NER tests pass cleanly with real spaCy model. |
-| **R4** | **Node Boundary & Cryptographic Isolation** | 1. Generated persistent Ed25519 keypairs per hospital stored in `identity` table and `data/federation_registry.json`.<br>2. Enforced strict `ScrubbedQuery` canonical JSON serialization and SHA-256 hashing.<br>3. Built cryptographic query verifier in `src/node/crypto.py` enforcing Ed25519 signatures, timestamp validity (`QUERY_MAX_AGE_S=60`), and nonce replay prevention.<br>4. Enforced pre-registered federation identity verification: rogue clinics without pre-registered public keys are strictly rejected.<br>5. Enforced session tokens across all node management methods (`save_patient`, `delete_patient`, `list_cases`, `stats`, `local_cohort`).<br>6. Preserved strict AST module boundaries forbidding imports outside allowlist. | `tests/test_boundary.py` (10 tests)<br>`tests/test_isolation.py` (3 tests) | Before: Queries unauthenticated; any module accessed node internals.<br>After: Unsigned, tampered, replayed, expired, and rogue queries rejected with `PermissionError`; AST boundaries verified. |
-| **R5** | **Answer Validation, GEO Diagnoser, Evaluation & Hygiene** | 1. Synthesized answers verified against local and peer citations; fabricated statistics or numbers ("3 cases") fail-closed to fallback.<br>2. Updated GEO Diagnoser with measurable feature-based monotone severities and `compute_fact_visibility()`.<br>3. Persisted fact visibility and repair verification in `summary.json` and Tab 3 UI.<br>4. Created non-circular concept-grouped lay-term retrieval benchmark measuring precision@5 and recall@5.<br>5. Added `cryptography>=42` to `requirements.txt` and updated `.gitignore`.<br>6. Generated random 12-char seed credentials.<br>7. Replaced all occurrences of "k-anonymity" across code and docstrings with "minimum cohort size plus cell suppression". | `tests/test_eval.py` (4 tests)<br>`tests/test_geo.py` (8 tests)<br>`tests/test_chat.py` (7 tests) | Before: Fabricated citations passed; circular evaluation; unmeasurable GEO severities.<br>After: Real retrieval benchmark evaluated; chat synthesizer strictly evidence-bounded; GEO monotonic. |
+### 3.1 Strict Peer Authentication & Requester Validation
+- Deleted legacy `startswith("Hospital")` and `startswith("Requester")` bypasses in `src/node/crypto.py`.
+- Added strict validation in `ScrubbedQuery.__post_init__`: any `requester` not in `config.HOSPITALS` raises `ValueError`.
+- Updated `node.peer_preview()` to dynamically use a configured peer hospital from `config.HOSPITALS`.
+- Updated test suites across the repository to use configured hospital identities (`config.HOSPITALS[0]`, `config.HOSPITALS[1]`, etc.).
+- Added tests verifying `"Hospital Rogue"` and `"Requester Evil"` are strictly rejected by crypto verification.
+
+### 3.2 Small-Cohort (5 <= n < 10) Disclosure Controls
+- In `src/node/disclosure.py`, removed median recovery days from the headline for $5 \le n < 10$, replacing it with `"recovery time withheld"`.
+- Outcomes for $5 \le n < 10$ are published as `"Suppressed"` to ensure no exact integer counts can be summed to reconstruct cohort size $n$.
+- Verified that the sum of numeric values in the response payload cannot equal $n$ (5).
+
+### 3.3 Restricted Dot-Separated Phone Patterns & Lab Value Preservation
+- Restricted dot-separated phone regex in `src/privacy/regex_rules.py` to forms beginning with a mobile digit `[6-9]` and containing 10 digits total (`[6-9]\d{4}\.\d{5}`, `[6-9]\d{2}\.\d{3}\.\d{4}`, etc.) or having an explicit phone/tel/mobile cue.
+- Added common clinical terms (`wbc`, `platelets`, `weight`, `cbc`, `hb`) to `COMMON_MEDICAL_TERMS` in `src/privacy/vocab.py`.
+- Verified negative tests: `Platelets 250.000 /uL`, `WBC 11.200`, and `Weight 70.250 kg` are completely unchanged.
+
+### 3.4 Explicit Age and Partial Dates
+- Added `"N years of age"` and `"N yrs of age"` to `AGE_PATTERN` in `src/privacy/regex_rules.py` and `src/privacy/engine.py`.
+- Added `"N years of age"` and `"N yrs of age"` to the own-age leak detector in `src/privacy/leak_detector.py`.
+- Added negative condition preventing `\s+of\s+(?!age\b)` from being treated as patient age, preserving condition duration `"8 years of diabetes"`.
+- Added Month-YY partial dates (`Mar-62`, `Mar 62`) to `DATE_PATTERN`.
 
 ---
 
@@ -59,11 +75,12 @@ An independent code-level evaluation by Claude identified regressions and edge-c
 Full test suite execution:
 ```
 $ .venv/bin/pytest -q
-131 passed, 188 warnings in 42.05s
+137 passed, 188 warnings in 40.35s
 ```
 
 ### Breakdown of Test Modules:
-- `tests/test_remediation_r2.py`: **9 passed** (Claude review regression tests)
+- `tests/test_remediation_r3.py`: **6 passed** (Round 3 final pass tests)
+- `tests/test_remediation_r2.py`: **9 passed** (Round 2 review regression tests)
 - `tests/test_matching.py`: **12 passed**
 - `tests/test_disclosure.py`: **8 passed**
 - `tests/test_privacy.py`: **22 passed**
@@ -77,9 +94,10 @@ $ .venv/bin/pytest -q
 - `tests/test_analytics.py`: **6 passed**
 - `tests/test_central.py`: **4 passed**
 - `tests/test_public.py`: **5 passed**
-- Other baseline fixtures & components: **15 passed**
+- `tests/test_noresponse.py`: **2 passed**
+- Other baseline fixtures & components: **13 passed**
 
-**Total: 131 passed, 0 failed.**
+**Total: 137 passed, 0 failed (100% green).**
 
 ---
 

@@ -1,5 +1,6 @@
 import pathlib
 from unittest.mock import patch
+import config
 import pytest
 from src.central.chat.orchestrator import handle_message
 from src.central.chat.state import ConversationState
@@ -25,7 +26,7 @@ def test_empty_nodes_and_empty_public_yields_no_response(
         turn = handle_message(
             "Patient with chronic stable angina",
             state=state,
-            hospital="Hospital A",
+            hospital=config.HOSPITALS[0],
         )
 
         assert turn.status == "no_response"
@@ -64,7 +65,7 @@ def test_empty_nodes_with_public_hits_yields_public_only(
         turn = handle_message(
             "Patient with chronic stable angina",
             state=state,
-            hospital="Hospital A",
+            hospital=config.HOSPITALS[0],
         )
 
         assert turn.status == "public_only"

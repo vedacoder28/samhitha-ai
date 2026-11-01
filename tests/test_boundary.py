@@ -10,7 +10,7 @@ from src.node.schemas import ScrubbedQuery
 from tests.fixtures import make_sample_record
 
 
-def _setup_node_and_auth(hospital: str = "Hospital A") -> tuple[HospitalNode, str]:
+def _setup_node_and_auth(hospital: str = config.HOSPITALS[0]) -> tuple[HospitalNode, str]:
     """Helper to initialize a node with valid credentials and return (node, session_token)."""
     node = get_node(hospital)
     node.set_login_code("ValidPassword123")
@@ -21,14 +21,14 @@ def _setup_node_and_auth(hospital: str = "Hospital A") -> tuple[HospitalNode, st
 
 def test_unsigned_peer_query_rejected(temp_data_dir: pathlib.Path) -> None:
     """Verify handle_query strictly rejects peer queries lacking cryptographic signature."""
-    node_a, _ = _setup_node_and_auth("Hospital A")
-    node_b, token_b = _setup_node_and_auth("Hospital B")
+    node_a, _ = _setup_node_and_auth(config.HOSPITALS[0])
+    node_b, token_b = _setup_node_and_auth(config.HOSPITALS[1])
 
     q = ScrubbedQuery(
         diagnosis="Chronic Stable Angina",
         comorbidities=["CKD Stage 3"],
         age_mid=65,
-        requester="Hospital B",
+        requester=config.HOSPITALS[1],
     )
 
     with pytest.raises(PermissionError, match="[Ss]ignature|[Uu]nauthorized|[Mm]issing"):
@@ -37,14 +37,14 @@ def test_unsigned_peer_query_rejected(temp_data_dir: pathlib.Path) -> None:
 
 def test_tampered_peer_query_rejected(temp_data_dir: pathlib.Path) -> None:
     """Verify handle_query rejects queries modified after being cryptographically signed."""
-    node_a, _ = _setup_node_and_auth("Hospital A")
-    node_b, token_b = _setup_node_and_auth("Hospital B")
+    node_a, _ = _setup_node_and_auth(config.HOSPITALS[0])
+    node_b, token_b = _setup_node_and_auth(config.HOSPITALS[1])
 
     q = ScrubbedQuery(
         diagnosis="Chronic Stable Angina",
         comorbidities=["CKD Stage 3"],
         age_mid=65,
-        requester="Hospital B",
+        requester=config.HOSPITALS[1],
     )
     sig, ts, nonce = node_b.sign_query(q, session_token=token_b)
 
@@ -53,7 +53,7 @@ def test_tampered_peer_query_rejected(temp_data_dir: pathlib.Path) -> None:
         diagnosis="Type 2 Diabetes",
         comorbidities=["CKD Stage 3"],
         age_mid=65,
-        requester="Hospital B",
+        requester=config.HOSPITALS[1],
     )
     with pytest.raises(PermissionError, match="[Ii]nvalid|[Tt]amper"):
         node_a.handle_query(tampered_q, signature=sig, ts=ts, nonce=nonce)
@@ -61,16 +61,16 @@ def test_tampered_peer_query_rejected(temp_data_dir: pathlib.Path) -> None:
 
 def test_wrong_requester_key_rejected(temp_data_dir: pathlib.Path) -> None:
     """Verify handle_query rejects signatures generated with keys belonging to a different hospital."""
-    node_a, _ = _setup_node_and_auth("Hospital A")
-    node_b, _ = _setup_node_and_auth("Hospital B")
-    node_c, token_c = _setup_node_and_auth("Hospital C")
+    node_a, _ = _setup_node_and_auth(config.HOSPITALS[0])
+    node_b, _ = _setup_node_and_auth(config.HOSPITALS[1])
+    node_c, token_c = _setup_node_and_auth(config.HOSPITALS[2])
 
     # Signed by Hospital C, but claims requester is Hospital B
     q = ScrubbedQuery(
         diagnosis="Chronic Stable Angina",
         comorbidities=["CKD Stage 3"],
         age_mid=65,
-        requester="Hospital B",
+        requester=config.HOSPITALS[1],
     )
     sig, ts, nonce = node_c.sign_query(q, session_token=token_c)
 
@@ -80,14 +80,14 @@ def test_wrong_requester_key_rejected(temp_data_dir: pathlib.Path) -> None:
 
 def test_replay_rejected(temp_data_dir: pathlib.Path) -> None:
     """Verify handle_query rejects repeated requests using previously seen nonces."""
-    node_a, _ = _setup_node_and_auth("Hospital A")
-    node_b, token_b = _setup_node_and_auth("Hospital B")
+    node_a, _ = _setup_node_and_auth(config.HOSPITALS[0])
+    node_b, token_b = _setup_node_and_auth(config.HOSPITALS[1])
 
     q = ScrubbedQuery(
         diagnosis="Chronic Stable Angina",
         comorbidities=["CKD Stage 3"],
         age_mid=65,
-        requester="Hospital B",
+        requester=config.HOSPITALS[1],
     )
     sig, ts, nonce = node_b.sign_query(q, session_token=token_b)
 
@@ -102,14 +102,14 @@ def test_replay_rejected(temp_data_dir: pathlib.Path) -> None:
 
 def test_expired_timestamp_rejected(temp_data_dir: pathlib.Path) -> None:
     """Verify handle_query rejects queries whose timestamp exceeds QUERY_MAX_AGE_S."""
-    node_a, _ = _setup_node_and_auth("Hospital A")
-    node_b, token_b = _setup_node_and_auth("Hospital B")
+    node_a, _ = _setup_node_and_auth(config.HOSPITALS[0])
+    node_b, token_b = _setup_node_and_auth(config.HOSPITALS[1])
 
     q = ScrubbedQuery(
         diagnosis="Chronic Stable Angina",
         comorbidities=["CKD Stage 3"],
         age_mid=65,
-        requester="Hospital B",
+        requester=config.HOSPITALS[1],
     )
     expired_ts = time.time() - (config.QUERY_MAX_AGE_S + 30)
     sig, _, nonce = node_b.sign_query(q, session_token=token_b, ts_override=expired_ts)
@@ -120,13 +120,13 @@ def test_expired_timestamp_rejected(temp_data_dir: pathlib.Path) -> None:
 
 def test_self_requester_rejected_on_peer_path(temp_data_dir: pathlib.Path) -> None:
     """Verify handle_query rejects requests where requester is self (must use local_cohort)."""
-    node_a, token_a = _setup_node_and_auth("Hospital A")
+    node_a, token_a = _setup_node_and_auth(config.HOSPITALS[0])
 
     q = ScrubbedQuery(
         diagnosis="Chronic Stable Angina",
         comorbidities=["CKD Stage 3"],
         age_mid=65,
-        requester="Hospital A",
+        requester=config.HOSPITALS[0],
     )
     sig, ts, nonce = node_a.sign_query(q, session_token=token_a)
 
@@ -136,13 +136,13 @@ def test_self_requester_rejected_on_peer_path(temp_data_dir: pathlib.Path) -> No
 
 def test_local_cohort_without_session_raises(temp_data_dir: pathlib.Path) -> None:
     """Verify local_cohort strictly enforces authenticated session token."""
-    node_a, token_a = _setup_node_and_auth("Hospital A")
+    node_a, token_a = _setup_node_and_auth(config.HOSPITALS[0])
 
     q = ScrubbedQuery(
         diagnosis="Chronic Stable Angina",
         comorbidities=["CKD Stage 3"],
         age_mid=65,
-        requester="Hospital A",
+        requester=config.HOSPITALS[0],
     )
 
     with pytest.raises(PermissionError):
@@ -154,22 +154,22 @@ def test_local_cohort_without_session_raises(temp_data_dir: pathlib.Path) -> Non
     # With valid session succeeds
     res = node_a.local_cohort(q, session_token=token_a)
     assert res is not None
-    assert res.get("hospital") == "Hospital A"
+    assert res.get("hospital") == config.HOSPITALS[0]
 
 
 def test_unauthenticated_public_node_methods_raise_without_session(
     temp_data_dir: pathlib.Path,
 ) -> None:
     """Verify all public inspection and query methods require an active session token."""
-    node, token = _setup_node_and_auth("Hospital A")
+    node, token = _setup_node_and_auth(config.HOSPITALS[0])
 
-    rec = make_sample_record(patient_id="HA-CAR-0001", hospital="Hospital A")
+    rec = make_sample_record(patient_id="HA-CAR-0001", hospital=config.HOSPITALS[0])
     node.save_patient(rec, session_token=token)
 
     q = ScrubbedQuery(
         diagnosis="Chronic Stable Angina",
         age_mid=65,
-        requester="Hospital A",
+        requester=config.HOSPITALS[0],
     )
 
     # get_summary
@@ -208,14 +208,14 @@ def test_free_text_diagnosis_in_scrubbed_query_raises() -> None:
     with pytest.raises(ValueError, match="[Cc]oncept|[Dd]iagnosis|[Uu]nmapped"):
         ScrubbedQuery(
             diagnosis="Patient complains of severe throbbing pain in chest for 3 weeks",
-            requester="Hospital A",
+            requester=config.HOSPITALS[0],
         )
 
     with pytest.raises(ValueError, match="[Cc]oncept|[Cc]omorbidity|[Uu]nmapped"):
         ScrubbedQuery(
             diagnosis="Chronic Stable Angina",
             comorbidities=["Random unmapped comorbidity note"],
-            requester="Hospital A",
+            requester=config.HOSPITALS[0],
         )
 
 
@@ -223,7 +223,7 @@ def test_chat_message_name_never_leaks_to_query_pubmed_or_llm(
     temp_data_dir: pathlib.Path,
 ) -> None:
     """Verify a patient's name in chat prompt is completely redacted before query dispatch, PubMed search, and LLM calls."""
-    node, token = _setup_node_and_auth("Hospital A")
+    node, token = _setup_node_and_auth(config.HOSPITALS[0])
     state = ConversationState()
 
     # Track payloads passed to external / network components
@@ -255,7 +255,7 @@ def test_chat_message_name_never_leaks_to_query_pubmed_or_llm(
                 turn = handle_message(
                     "Patient Ramesh Patel aged 65 with Angina and CKD Stage 3",
                     state=state,
-                    hospital="Hospital A",
+                    hospital=config.HOSPITALS[0],
                     session_token=token,
                 )
 

@@ -150,7 +150,7 @@ def test_similarity_formula_and_relevance_gate() -> None:
         diagnosis="Angina",
         comorbidities=["CKD Stage 3", "Hypertension"],
         age_mid=64,
-        requester="Hospital A",
+        requester=config.HOSPITALS[0],
     )
     card = {
         "primary_diagnosis": "Chronic Stable Angina",
@@ -169,7 +169,7 @@ def test_similarity_formula_and_relevance_gate() -> None:
         diagnosis="Angina",
         comorbidities=["CKD Stage 3", "Hypertension"],
         age_mid=None,
-        requester="Hospital A",
+        requester=config.HOSPITALS[0],
     )
     sim_no_age = case_similarity(query_no_age, card)
     assert sim_no_age == 0.85

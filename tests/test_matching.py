@@ -10,7 +10,7 @@ from src.node.db import init_db, get_connection, query_cards
 
 def test_angina_does_not_match_femur_fracture_with_same_comorbidity() -> None:
     """Verify primary diagnosis mismatch is rejected by relevance gate despite identical comorbidities."""
-    q = ScrubbedQuery(diagnosis="Angina", comorbidities=["CKD Stage 3"], age_mid=65, requester="Hospital B")
+    q = ScrubbedQuery(diagnosis="Angina", comorbidities=["CKD Stage 3"], age_mid=65, requester=config.HOSPITALS[1])
     card = {
         "patient_id": "P001",
         "primary_diagnosis": "Fracture of femur",
@@ -26,7 +26,7 @@ def test_angina_does_not_match_femur_fracture_with_same_comorbidity() -> None:
 
 def test_type_2_diabetes_does_not_match_type_1_or_insipidus_or_gestational() -> None:
     """Verify distinct diabetes concepts are never conflated or matched by relevance gate."""
-    q = ScrubbedQuery(diagnosis="Type 2 Diabetes", age_mid=65, requester="Hospital B")
+    q = ScrubbedQuery(diagnosis="Type 2 Diabetes", age_mid=65, requester=config.HOSPITALS[1])
 
     mismatches = [
         ("Type 1 Diabetes Mellitus", "type_1_diabetes"),
@@ -49,7 +49,7 @@ def test_type_2_diabetes_does_not_match_type_1_or_insipidus_or_gestational() -> 
 
 def test_heart_failure_does_not_match_heart_block_or_congenital_heart_disease() -> None:
     """Verify heart failure does not match atrioventricular block or congenital heart disease."""
-    q = ScrubbedQuery(diagnosis="Heart failure", age_mid=60, requester="Hospital B")
+    q = ScrubbedQuery(diagnosis="Heart failure", age_mid=60, requester=config.HOSPITALS[1])
     for text, c_id in [("Atrioventricular block", "atrioventricular_block"), ("Congenital heart disease", "congenital_heart_disease")]:
         card = {
             "patient_id": f"P-{c_id}",
@@ -65,7 +65,7 @@ def test_heart_failure_does_not_match_heart_block_or_congenital_heart_disease() 
 
 def test_ckd_does_not_match_kidney_stone() -> None:
     """Verify CKD diagnosis does not match kidney stone."""
-    q = ScrubbedQuery(diagnosis="CKD Stage 3", age_mid=55, requester="Hospital B")
+    q = ScrubbedQuery(diagnosis="CKD Stage 3", age_mid=55, requester=config.HOSPITALS[1])
     card = {
         "patient_id": "P-KS",
         "primary_diagnosis": "Kidney stone",
@@ -98,7 +98,7 @@ def test_normalize_returns_none_for_unknown_and_ambiguous_text() -> None:
 
 def test_same_diagnosis_card_with_no_comorbidities_matches_angina_query_no_comorbidities() -> None:
     """Verify same-diagnosis card with no comorbidities matches query with no comorbidities and scores >= 0.9."""
-    q = ScrubbedQuery(diagnosis="Chronic stable angina", comorbidities=[], age_mid=65, requester="Hospital B")
+    q = ScrubbedQuery(diagnosis="Chronic stable angina", comorbidities=[], age_mid=65, requester=config.HOSPITALS[1])
     card = {
         "patient_id": "P-ANG-1",
         "primary_diagnosis": "Chronic stable angina",
@@ -115,7 +115,7 @@ def test_same_diagnosis_card_with_no_comorbidities_matches_angina_query_no_comor
 
 def test_same_diagnosis_card_with_no_comorbidities_matches_angina_query_with_comorbidities() -> None:
     """Verify same-diagnosis card with no comorbidities matches query with comorbidities with similarity >= threshold."""
-    q = ScrubbedQuery(diagnosis="Chronic stable angina", comorbidities=["CKD Stage 3"], age_mid=65, requester="Hospital B")
+    q = ScrubbedQuery(diagnosis="Chronic stable angina", comorbidities=["CKD Stage 3"], age_mid=65, requester=config.HOSPITALS[1])
     card = {
         "patient_id": "P-ANG-2",
         "primary_diagnosis": "Chronic stable angina",
@@ -132,7 +132,7 @@ def test_same_diagnosis_card_with_no_comorbidities_matches_angina_query_with_com
 
 def test_explain_match_returns_expected_structure() -> None:
     """Verify explain_match returns diagnosis, shared/missing comorbidities, and age delta."""
-    q = ScrubbedQuery(diagnosis="Chronic stable angina", comorbidities=["CKD Stage 3", "Hypertension"], age_mid=65)
+    q = ScrubbedQuery(diagnosis="Chronic stable angina", comorbidities=["CKD Stage 3", "Hypertension"], age_mid=65, requester=config.HOSPITALS[0])
     card = {
         "primary_diagnosis": "Chronic stable angina",
         "dx_concept": "chronic_stable_angina",
@@ -149,7 +149,7 @@ def test_explain_match_returns_expected_structure() -> None:
 
 def test_unmapped_cases_never_aggregate() -> None:
     """Verify cards with dx_concept=None are excluded from peer aggregation and local cohort matching."""
-    q = ScrubbedQuery(diagnosis="Chronic stable angina", age_mid=65, requester="Hospital B")
+    q = ScrubbedQuery(diagnosis="Chronic stable angina", age_mid=65, requester=config.HOSPITALS[1])
     cards = [
         {
             "patient_id": f"P{i}",
@@ -242,7 +242,7 @@ def test_migration_backfills_legacy_rows(tmp_path, monkeypatch) -> None:
 
 def test_group_summary_takes_hospital_param_and_produces_unique_peer_tags() -> None:
     """Verify group_summary uses node-provided hospital name and produces distinct citation tags."""
-    q = ScrubbedQuery(diagnosis="Chronic stable angina", age_mid=65, requester="Hospital Central")
+    q = ScrubbedQuery(diagnosis="Chronic stable angina", age_mid=65, requester=config.HOSPITALS[0])
     cards = [
         {
             "patient_id": f"P{i}",

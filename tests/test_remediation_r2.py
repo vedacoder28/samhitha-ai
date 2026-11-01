@@ -112,12 +112,17 @@ def test_recovery_days_and_counts_not_leaked_in_5_to_9_band() -> None:
         }
         for i, d in enumerate([3, 7, 9, 14, 30])
     ]
-    q = ScrubbedQuery(diagnosis=ang.label, comorbidities=[ckd.label], age_mid=65, requester="Hospital B")
-    s = group_summary(cards, q, hospital="Hospital A")
+    peer_hosp = config.HOSPITALS[1]
+    q = ScrubbedQuery(diagnosis=ang.label, comorbidities=[ckd.label], age_mid=65, requester=peer_hosp)
+    s = group_summary(cards, q, hospital=config.HOSPITALS[0])
 
     # In 5-9 band, recovery_days quantiles and n must be suppressed
-    assert s["recovery_days"] == {} or "n" not in s["recovery_days"]
+    assert s["recovery_days"] == {}
     assert s["matching_cases"] == "5-9"
+    assert "recovery time withheld" in s["headline"]
+    assert "median recovery" not in s["headline"].lower()
+    for v in s["outcomes"].values():
+        assert not isinstance(v, int)
 
 
 def test_suppression_marker_for_complement_does_not_say_less_than_3() -> None:
@@ -146,8 +151,9 @@ def test_suppression_marker_for_complement_does_not_say_less_than_3() -> None:
         }
         for i in range(6)
     ]
-    q = ScrubbedQuery(diagnosis=ang.label, comorbidities=[ckd.label], age_mid=65, requester="Hospital B")
-    s = group_summary(cards, q, hospital="Hospital A")
+    peer_hosp = config.HOSPITALS[1]
+    q = ScrubbedQuery(diagnosis=ang.label, comorbidities=[ckd.label], age_mid=65, requester=peer_hosp)
+    s = group_summary(cards, q, hospital=config.HOSPITALS[0])
 
     # For 5 improved out of 6, it should NOT say '<3'
     assert s["outcomes"]["improved"] != "<3"
@@ -157,16 +163,16 @@ def test_suppression_marker_for_complement_does_not_say_less_than_3() -> None:
 def test_rogue_requester_strictly_rejected() -> None:
     """Verify unknown / rogue requesters not pre-registered in federation are strictly rejected."""
     ang = normalize("Chronic Stable Angina")
-    q = ScrubbedQuery(diagnosis=ang.label, age_mid=65, requester="Hospital B")
-    # Verify rogue clinic cannot be authenticated by verify_peer_query
+    q = ScrubbedQuery(diagnosis=ang.label, age_mid=65, requester=config.HOSPITALS[0])
     import time, secrets
-    valid, err = verify_peer_query(
-        requester="Rogue Clinic",
-        canonical_json_str=q.canonical_json(),
-        signature_hex="deadbeef" * 8,
-        ts=time.time(),
-        nonce=secrets.token_hex(16),
-        local_hospital="Hospital A",
-    )
-    assert valid is False
-    assert "not a registered" in err.lower() or "unknown" in err.lower() or "rejected" in err.lower()
+    for rogue in ["Rogue Clinic", "Hospital Rogue", "Requester Evil"]:
+        valid, err = verify_peer_query(
+            requester=rogue,
+            canonical_json_str=q.canonical_json(),
+            signature_hex="deadbeef" * 8,
+            ts=time.time(),
+            nonce=secrets.token_hex(16),
+            local_hospital=config.HOSPITALS[0],
+        )
+        assert valid is False
+        assert "not a registered hospital in federation" in str(err)

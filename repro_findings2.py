@@ -22,18 +22,19 @@ def card(i, d, st="Improved"):
         primary_diagnosis=ang.label, dx_concept=ang.id, comorbidities_csv=ckd.label, comorbidity_concepts_csv=ckd.id,
         egfr_band="45-59 (G3a)", status=st, effective_drugs_csv="Metoprolol", days_to_recovery=d,
         treatment_changed=0, change_reason=None, share_status="shared", visit_week="2026-W40", summary_version=1)
-q = ScrubbedQuery(diagnosis=ang.label, comorbidities=[ckd.label], age_mid=65, requester="Hospital B")
-s = group_summary([card(i, d) for i, d in enumerate([3, 7, 9, 14, 30])], q, hospital="Hospital A")
+peer_hosp = config.HOSPITALS[1] if len(config.HOSPITALS) > 1 else config.HOSPITALS[0]
+q = ScrubbedQuery(diagnosis=ang.label, comorbidities=[ckd.label], age_mid=65, requester=peer_hosp)
+s = group_summary([card(i, d) for i, d in enumerate([3, 7, 9, 14, 30])], q, hospital=config.HOSPITALS[0])
 print("6. n=5 band:", s["matching_cases"], "| recovery:", s["recovery_days"])
-s = group_summary([card(i, 10) for i in range(5)] + [card(5, 10, "Unresponsive")], q, hospital="Hospital A")
+s = group_summary([card(i, 10) for i in range(5)] + [card(5, 10, "Unresponsive")], q, hospital=config.HOSPITALS[0])
 print("7. true improved=5, published:", s["outcomes"]["improved"], "| band:", s["rate_band"])
 
 H = config.HOSPITALS[0]
 for i in range(6): upsert_card(H, card(i, 10))
-rq = ScrubbedQuery(diagnosis=ang.label, comorbidities=[ckd.label], age_mid=65, requester="Rogue Clinic")
-ts, nonce = time.time(), secrets.token_hex(8)
-sig = sign_query_payload("Rogue Clinic", rq.canonical_json(), ts, nonce)
 try:
+    rq = ScrubbedQuery(diagnosis=ang.label, comorbidities=[ckd.label], age_mid=65, requester="Rogue Clinic")
+    ts, nonce = time.time(), secrets.token_hex(8)
+    sig = sign_query_payload("Rogue Clinic", rq.canonical_json(), ts, nonce)
     print("8. rogue requester:", get_node(H).handle_query(rq, sig, ts, nonce)["eligible"], "(True = accepted)")
 except Exception as e:
     print("8. rogue requester rejected:", e)

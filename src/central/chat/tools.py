@@ -45,7 +45,7 @@ def run_tool(
             gender = profile.get("gender")
             egfr_val = profile.get("egfr")
             band = egfr_band(egfr_val) if egfr_val is not None else None
-            req = args.get("hospital", "Hospital A")
+            req = args.get("hospital") or config.HOSPITALS[0]
 
             query = ScrubbedQuery(
                 diagnosis=diag,

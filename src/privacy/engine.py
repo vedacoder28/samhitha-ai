@@ -317,7 +317,9 @@ def scrub(
     for m in AGE_PATTERN.finditer(text):
         s, e = m.start(), m.end()
         if not _has_overlap((s, e), occupied_ranges):
-            age_val = m.group(1) or m.group(2)
+            age_val = next((g for g in m.groups() if g is not None), None)
+            if not age_val:
+                continue
             try:
                 num = int(age_val)
             except Exception:
@@ -328,9 +330,13 @@ def scrub(
             context_before = text[max(0, s - 25) : s]
             full_matched = m.group(0)
 
+            # If followed by 'of <condition>' (e.g. '8 years of diabetes', 'years of smoking'), it is a disease/exposure duration, NOT patient age
+            if re.search(r"^\s+of\s+(?!age\b)", context_after, re.IGNORECASE):
+                continue
+
             # If the match explicitly contains age indicators or is followed by age/gender indicators, it is an AGE, not a duration
             has_explicit_age = bool(
-                re.search(r"[- ](?:old|yo|y\.o\.|yrs|yr|y)\b|\baged?\b", full_matched, re.IGNORECASE)
+                re.search(r"[- ](?:old|yo|y\.o\.|yrs|yr|y)\b|\baged?\b|\bof\s+age\b", full_matched, re.IGNORECASE)
                 or re.search(r"^\s*[-/]?\s*(?:year(?:s)?[- ]old|yo|y\.o\.|male|female|man|woman|gentleman|lady|boy|girl|pt|patient)\b", context_after, re.IGNORECASE)
             )
 

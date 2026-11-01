@@ -102,8 +102,8 @@ def get_or_create_node_keypair(hospital: str) -> tuple[ed25519.Ed25519PrivateKey
         )
         conn.commit()
 
-    # Only pre-authorized federation members are published to the shared registry
-    if hospital in config.HOSPITALS or hospital.startswith("Hospital") or hospital.startswith("Requester"):
+    # Only pre-authorized federation members in config.HOSPITALS are published to the shared registry
+    if hospital in config.HOSPITALS:
         register_public_key(hospital, pub_hex)
     return (priv_key, pub_hex)
 
@@ -125,6 +125,10 @@ def verify_peer_query(
     local_hospital: str,
 ) -> tuple[bool, Optional[str]]:
     """Verify peer signature, timestamp expiry, nonce freshness, and requester identity."""
+    # 0. A requester is valid only if it is in config.HOSPITALS
+    if requester not in config.HOSPITALS:
+        return (False, f"Requester '{requester}' is not a registered hospital in federation")
+
     # 1. Reject self on peer path
     if requester == local_hospital:
         return (False, "Self-requester rejected on peer path; use local_cohort() with session token.")

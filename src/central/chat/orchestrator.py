@@ -37,11 +37,13 @@ def evaluate_status(
 def handle_message(
     text: str,
     state: ConversationState,
-    hospital: str = "Hospital A",
+    hospital: Optional[str] = None,
     llm: Optional[Any] = None,
     session_token: Optional[str] = None,
 ) -> Turn:
     """Execute end-to-end chat orchestration: sanitization, tool dispatch, evaluation, and synthesis."""
+    if not hospital or hospital not in config.HOSPITALS:
+        hospital = config.HOSPITALS[0]
     turn_id = f"turn_{int(time.time() * 1000)}"
 
     # Step 1: Sanitize outbound text (user display text remains untouched)

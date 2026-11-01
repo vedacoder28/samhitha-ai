@@ -2,6 +2,7 @@ import ast
 import pathlib
 from unittest.mock import MagicMock
 import pytest
+import config
 from src.central.chat.orchestrator import handle_message
 from src.central.chat.state import ConversationState
 from src.node.node import HospitalNode, get_node
@@ -116,7 +117,8 @@ def test_runtime_spy_central_calls_only_allowlisted_node_methods(monkeypatch, te
     monkeypatch.setattr("src.central.chat.orchestrator.get_node", lambda h: SpyHospitalNode(h))
 
     # Setup hospital auth
-    node_a = get_node("Hospital A")
+    hosp = config.HOSPITALS[0]
+    node_a = get_node(hosp)
     node_a.set_login_code("TestHospitalPass")
     _, token = node_a.authenticate("TestHospitalPass")
 
@@ -124,7 +126,7 @@ def test_runtime_spy_central_calls_only_allowlisted_node_methods(monkeypatch, te
     handle_message(
         "64M - Angina + CKD Stage 3",
         state=state,
-        hospital="Hospital A",
+        hospital=hosp,
         session_token=token,
     )
 

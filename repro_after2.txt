@@ -5,4 +5,4 @@
 5. age 'for': Referred for 60-69-year-old male
 6. n=5 band: 5-9 | recovery: {}
 7. true improved=5, published: Suppressed | band: High >70%
-8. rogue requester rejected: Peer query rejected: Requester 'Rogue Clinic' is not a registered hospital in federation
+8. rogue requester rejected: ScrubbedQuery requester 'Rogue Clinic' is invalid; must be in configured federation hospitals

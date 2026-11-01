@@ -103,7 +103,7 @@ def test_structured_scrubbed_query_reaches_nodes() -> None:
         diagnosis="Angina",
         comorbidities=["CKD Stage 3"],
         age_mid=65,
-        requester="Hospital A",
+        requester=config.HOSPITALS[0],
     )
 
     mock_summary = {

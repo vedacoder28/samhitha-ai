@@ -377,11 +377,15 @@ class HospitalNode:
                 for c in str(match.get("comorbidities_csv", "")).split(",")
                 if c.strip()
             ]
+            peer = next(
+                (h for h in config.HOSPITALS if h != self.hospital),
+                config.HOSPITALS[0],
+            )
             q = ScrubbedQuery(
                 diagnosis=match.get("primary_diagnosis", "Chronic Stable Angina"),
                 comorbidities=comorbs,
                 age_mid=match.get("age_mid"),
-                requester="Hospital Other",
+                requester=peer,
             )
         return group_summary(cards, q, hospital=self.hospital, requester_is_self=False)
 

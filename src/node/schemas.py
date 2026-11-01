@@ -83,7 +83,7 @@ class ScrubbedQuery:
     comorbidity_concepts: list[str] = field(default_factory=list)
 
     def __post_init__(self) -> None:
-        """Validate query contains no free text or raw patient identifiers and normalize concepts."""
+        """Validate query contains no free text or raw patient identifiers, valid requester, and normalize concepts."""
         if not self.diagnosis and not self.comorbidities:
             raise ValueError(
                 "ScrubbedQuery must have a diagnosis or at least one comorbidity"
@@ -91,6 +91,13 @@ class ScrubbedQuery:
         if self.age_mid is not None and not (0 <= self.age_mid <= 120):
             raise ValueError(
                 f"age_mid {self.age_mid} is out of realistic clinical bounds"
+            )
+
+        import config
+
+        if not self.requester or self.requester not in config.HOSPITALS:
+            raise ValueError(
+                f"ScrubbedQuery requester '{self.requester}' is invalid; must be in configured federation hospitals"
             )
 
         from src.node.dx_vocab import normalize

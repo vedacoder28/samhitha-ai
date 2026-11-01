@@ -13,8 +13,12 @@ PHONE_PATTERN = re.compile(
     r"|\b0\d{2,4}[- ]\d{3,4}[- ]\d{4}\b"
     r"|(?:(?:\+91[- ]?|\b0|\b)[6-9](?:[- ]?\d){9}\b)"
     r"|(?:\+\d{1,3}[- ]?)?\(?\d{3}\)?[- ]?\d{3}[- ]?\d{4}\b"
-    r"|\b\d{3,5}\.\d{3,5}(?:\.\d{3,5})?\b"
+    r"|\b[6-9]\d{4}\.\d{5}\b"
+    r"|\b[6-9]\d{2}\.\d{3}\.\d{4}\b"
+    r"|\b[6-9]\d{3}\.\d{3}\.\d{3}\b"
+    r"|\b[6-9]\d{2}\.\d{4}\.\d{3}\b"
     r"|\b(?:\+\d{1,3}[- ]?)?\d{10}\b"
+    r"|\b(?:phone|mobile|tel|cell|contact)[:\s#-]*(?:\+?\d{1,4}[- ]?)?(?:\(?\d{2,5}\)?[- ]?)?\d{2,5}(?:\.\d{2,5})+\b"
     r"|\b(?:phone|mobile|tel|cell|contact)[:\s#-]*(?:\+?\d{1,4}[- ]?)?(?:\(?\d{2,5}\)?[- ]?)?\d{6,10}\b",
     re.IGNORECASE,
 )
@@ -30,13 +34,13 @@ URL_PATTERN = re.compile(
     re.IGNORECASE,
 )
 
-# Absolute and partial dates (ISO, Indian, written, and partial Month Year e.g. March 1962, 04/2018)
+# Absolute and partial dates (ISO, Indian, written, and partial Month Year e.g. March 1962, Mar-62, Mar 62, 04/2018)
 DATE_PATTERN = re.compile(
     r"\b\d{4}[-/.]\d{1,2}[-/.]\d{1,2}\b"
     r"|\b\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}\b"
     r"|\b\d{1,2}(?:st|nd|rd|th)?[-/\s.]+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember))[-/\s.]+(?:19|20)?\d{2}\b"
     r"|\b(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember))[-/\s.]+\d{1,2}(?:st|nd|rd|th)?(?:,)?[-/\s.]+(?:19|20)\d{2}\b"
-    r"|\b(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember))[-/\s,]+(?:19|20)\d{2}\b"
+    r"|\b(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember))[-/\s,]+(?:(?:19|20)?\d{2})\b"
     r"|\b(?:0?[1-9]|1[0-2])[-/](?:19|20)\d{2}\b",
     re.IGNORECASE,
 )
@@ -62,9 +66,10 @@ ADDRESS_PATTERN = re.compile(
     re.IGNORECASE,
 )
 
-# Explicit age patterns (e.g. aged 65, age 65, 65yo, 65-year-old, 65 years old, 65 yrs, 65 y)
+# Explicit age patterns (e.g. aged 65, age 65, 65 years of age, 65 yrs of age, 65yo, 65-year-old, 65 years old, 65 yrs)
 AGE_PATTERN = re.compile(
     r"\b(?:aged\s+|age\s+)(\d{1,3})\b"
+    r"|\b(\d{1,3})\s*(?:year(?:s)?|yrs?)\s+of\s+age\b"
     r"|\b(\d{1,3})\s*(?:-|–|\s)*(?:year(?:s)?[- ]old|years|year|yo|y\.o\.|yrs|yr|y)\b",
     re.IGNORECASE,
 )

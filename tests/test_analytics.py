@@ -15,7 +15,7 @@ def test_risk_model_training_thresholds_and_predictions(
     temp_data_dir: pathlib.Path,
 ) -> None:
     """Verify risk training rejects n < 50, trains on separable data with AUC >= 0.6, and produces valid predictions."""
-    hospital = "Hospital A"
+    hospital = config.HOSPITALS[0]
 
     # 1. Below threshold: only 20 cases
     sparse_cards = [
@@ -92,7 +92,7 @@ def test_recovery_model_fallback_to_historical_median(
     temp_data_dir: pathlib.Path,
 ) -> None:
     """Verify recovery estimation falls back to historical median when model is untrained."""
-    hospital = "Hospital A"
+    hospital = config.HOSPITALS[0]
     init_db(hospital)
 
     # Insert 4 similar cases with recovery days
@@ -195,7 +195,7 @@ def test_node_permission_error_without_session(
     temp_data_dir: pathlib.Path,
 ) -> None:
     """Verify node methods reject unauthenticated requests with PermissionError."""
-    node = get_node("Hospital A")
+    node = get_node(config.HOSPITALS[0])
     node.set_login_code("SafePassword123")
 
     with pytest.raises(PermissionError):
@@ -215,29 +215,29 @@ def test_peer_queries_audit_logged_without_content(
     temp_data_dir: pathlib.Path,
 ) -> None:
     """Verify peer queries write audit logs containing only query hash and counts, never clinical text."""
-    node = get_node("Hospital B")
+    node = get_node(config.HOSPITALS[1])
     node.set_login_code("HospitalBCode")
     _, token = node.authenticate("HospitalBCode")
 
     # Add 5 cases so it is eligible
     for i in range(1, 6):
-        rec = make_sample_record(patient_id=f"HB-CAR-{i:04d}", hospital="Hospital B")
+        rec = make_sample_record(patient_id=f"HB-CAR-{i:04d}", hospital=config.HOSPITALS[1])
         node.save_patient(rec, session_token=token)
 
     query = ScrubbedQuery(
         diagnosis="Angina",
         comorbidities=["CKD Stage 3"],
         age_mid=65,
-        requester="Hospital A",  # peer
+        requester=config.HOSPITALS[0],  # peer
     )
     # Updated per R4 Ed25519 peer node boundary to sign query from Hospital A before invoking handle_query.
-    node_a = get_node("Hospital A")
+    node_a = get_node(config.HOSPITALS[0])
     node_a.set_login_code("HospitalACode")
     _, token_a = node_a.authenticate("HospitalACode")
     sig, ts, nonce = node_a.sign_query(query, session_token=token_a)
     node.handle_query(query, signature=sig, ts=ts, nonce=nonce)
 
-    conn = get_connection("Hospital B")
+    conn = get_connection(config.HOSPITALS[1])
     try:
         rows = conn.execute(
             "SELECT event, detail_json FROM audit WHERE event = 'peer_query_served'"
@@ -246,7 +246,7 @@ def test_peer_queries_audit_logged_without_content(
         detail = rows[0]["detail_json"]
         assert "Angina" not in detail
         assert "CKD" not in detail
-        assert "Hospital A" in detail
+        assert config.HOSPITALS[0] in detail
         assert query.canonical_hash() in detail
     finally:
         conn.close()

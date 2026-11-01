@@ -96,6 +96,9 @@ def build_peer_view(
 
         outcome_lcb = round(lower_bound, 1)
 
+        # Outcomes: never publish exact integer counts for n < 10 to prevent summing to recover n
+        pub_outcomes_tier2 = {k: "Suppressed" for k in raw_outcomes}
+
         # Treatments published with bands or cell suppression
         pub_treatments: list[dict[str, Any]] = []
         for t in raw_treatments:
@@ -104,7 +107,11 @@ def build_peer_view(
             if t_cases < config.CELL_MIN:
                 continue
             pub_t_cases: Union[int, str] = "5-9" if t_cases >= 5 else _suppress_count(t_cases, n)
+            if isinstance(pub_t_cases, int):
+                pub_t_cases = "Suppressed"
             pub_t_imp: Union[int, str] = _suppress_count(t_imp, t_cases)
+            if isinstance(pub_t_imp, int):
+                pub_t_imp = "Suppressed"
             pub_treatments.append(
                 {
                     "drug": t.get("drug", "Drug"),
@@ -119,10 +126,12 @@ def build_peer_view(
             top_drug_cases_str = "5-9 cases"
         else:
             pub_top = _suppress_count(top_drug_cases, n)
-            top_drug_cases_str = "<3 cases" if pub_top == f"<{config.CELL_MIN}" else f"{pub_top} cases"
+            top_drug_cases_str = "<3 cases" if pub_top == f"<{config.CELL_MIN}" else "suppressed cases"
+
+        pub_changes_tier2: Union[int, str] = "Suppressed" if changes_count > 0 else 0
         headline = (
             f"5-9 similar cases: {rate_band} improved; "
-            f"median recovery {median_days_str} days; "
+            f"recovery time withheld; "
             f"most used: {top_drug_name} ({top_drug_cases_str}); "
             f"{changes_str}"
         )
@@ -137,12 +146,12 @@ def build_peer_view(
             "outcome_lcb": outcome_lcb,
             "rate_band": rate_band,
             "rate_rounded": None,
-            "outcomes": pub_outcomes,
+            "outcomes": pub_outcomes_tier2,
             "recovery_days": {},  # Withheld for n < 10 to protect individual patient recovery days
             "treatments": pub_treatments,
             "treatment_changes": {
-                "count": pub_changes_count,
-                "reasons": pub_reasons,
+                "count": pub_changes_tier2,
+                "reasons": {k: "Suppressed" for k in changes_reasons},
             },
             "headline": headline,
         }

@@ -1,6 +1,7 @@
 import pathlib
 from unittest.mock import MagicMock, patch
 import pytest
+import config
 from src.central.chat.answer import generate_answer
 from src.central.chat.orchestrator import handle_message
 from src.central.chat.router import classify_intent, extract_profile
@@ -38,14 +39,15 @@ def test_handle_message_runs_seven_tools_in_order(
 ) -> None:
     """Verify clinical consultation runs the 7 tools in strict sequence."""
     state = ConversationState()
-    node = get_node("Hospital A")
+    hosp = config.HOSPITALS[0]
+    node = get_node(hosp)
     node.set_login_code("HospitalPass")
     _, token = node.authenticate("HospitalPass")
 
     # Seed 1 local case
     rec = make_sample_record(
         patient_id="HA-CAR-0001",
-        hospital="Hospital A",
+        hospital=hosp,
         primary_diagnosis="Angina",
         comorbidities=["CKD Stage 3"],
     )
@@ -53,7 +55,7 @@ def test_handle_message_runs_seven_tools_in_order(
 
     # Updated per R4 Task 4: handle_message takes authenticated session_token for node tools
     turn = handle_message(
-        "64M - Angina + CKD Stage 3", state=state, hospital="Hospital A", session_token=token
+        "64M - Angina + CKD Stage 3", state=state, hospital=hosp, session_token=token
     )
 
     assert turn.status in {"ok", "public_only"}
