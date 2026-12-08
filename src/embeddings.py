@@ -57,19 +57,30 @@ def get_embedding_backend_name(fn: Any) -> str:
     return "chroma_default"
 
 
+_EMBED_FN_CACHE: dict[tuple[str, Any], EmbeddingFunction[Documents]] = {}
+
+
 def get_embedding_function(
     backend: str = config.EMBEDDING_BACKEND,
 ) -> EmbeddingFunction[Documents]:
     """Return configured embedding function with graceful fallback to hash backend."""
     if backend == "hash":
-        return HashEmbeddingFunction()
+        key = (backend, HashEmbeddingFunction)
+        if key not in _EMBED_FN_CACHE:
+            _EMBED_FN_CACHE[key] = HashEmbeddingFunction()
+        return _EMBED_FN_CACHE[key]
 
     try:
         from chromadb.utils.embedding_functions import DefaultEmbeddingFunction
 
+        key = (backend, DefaultEmbeddingFunction)
+        if key in _EMBED_FN_CACHE:
+            return _EMBED_FN_CACHE[key]
+
         fn = DefaultEmbeddingFunction()
         # Verify model is available locally without network failure
         fn(["health check probe"])
+        _EMBED_FN_CACHE[key] = fn
         return fn
     except Exception:
         return HashEmbeddingFunction()

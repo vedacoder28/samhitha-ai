@@ -23,9 +23,15 @@ RUN pip install --upgrade pip && \
 # Copy application source & configuration (excluding data/ via .dockerignore)
 COPY .streamlit ./.streamlit
 COPY src ./src
+COPY scripts ./scripts
 COPY app.py config.py seed_hospitals.py docker-entrypoint.sh ./
 
-RUN chmod +x /app/docker-entrypoint.sh && mkdir -p /app/data
+RUN chmod +x /app/docker-entrypoint.sh && mkdir -p /app/data /app/seed_data
+
+# Pre-seed all 350+ patient records per hospital & train models into /app/seed_data
+RUN FED_AGENTGEO_DATA_DIR=/app/seed_data ANONYMIZED_TELEMETRY=False python seed_hospitals.py && \
+    FED_AGENTGEO_DATA_DIR=/app/seed_data ANONYMIZED_TELEMETRY=False python scripts/synthetic/generate_seed.py && \
+    rm -f /app/DATA_SOURCES.md
 
 EXPOSE 8501
 

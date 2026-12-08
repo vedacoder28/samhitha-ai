@@ -805,17 +805,23 @@ def seed_database() -> None:
     print("🌱 SAMHITA-AI: Seeding 15 Clinical Records across 3 Hospital Nodes")
     print("=" * 70)
 
-    # 1. Ensure hospital databases exist and generate random 12-char credentials
+    # 1. Ensure hospital databases exist and generate credentials (or use SEED_NODE_CODE if set)
     cred_file = config.DATA_DIR / ".seed_credentials.txt"
     config.DATA_DIR.mkdir(parents=True, exist_ok=True)
     credentials_map: dict[str, str] = {}
+    preset_code = os.getenv("SEED_NODE_CODE", "").strip()
+    if preset_code and len(preset_code) < config.LOGIN_MIN_LEN:
+        print(
+            f"⚠️ SEED_NODE_CODE is shorter than {config.LOGIN_MIN_LEN} characters; falling back to random codes."
+        )
+        preset_code = ""
 
     for hospital in config.HOSPITALS:
         init_db(hospital)
         if not has_code(hospital):
-            random_code = secrets.token_hex(6)  # 12 hex characters
-            set_code(hospital, random_code)
-            credentials_map[hospital] = random_code
+            initial_code = preset_code or secrets.token_hex(6)  # 12 hex characters
+            set_code(hospital, initial_code)
+            credentials_map[hospital] = initial_code
             print(f"🔒 Established initial access credentials for '{hospital}'")
         else:
             print(f"🔑 Credentials already configured for '{hospital}'")
