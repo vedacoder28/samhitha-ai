@@ -44,6 +44,59 @@ def test_parse_medquad_xml_extracts_treatment_and_skips_empty() -> None:
     assert not any(d.question == "What are experimental therapies?" for d in docs)
 
 
+def test_parse_medquad_xml_unique_ids_for_repeated_questions() -> None:
+    """Verify repeated question texts with distinct answers or pids produce unique IDs."""
+    xml = """<?xml version="1.0"?>
+    <Document id="DupTest">
+      <Focus>Diabetes</Focus>
+      <Source>NIDDK</Source>
+      <QAPairs>
+        <QAPair pid="1">
+          <Question qid="1" qtype="treatment">What is the treatment?</Question>
+          <Answer>Metformin and diet.</Answer>
+        </QAPair>
+        <QAPair pid="2">
+          <Question qid="2" qtype="treatment">What is the treatment?</Question>
+          <Answer>Insulin therapy for Type 1.</Answer>
+        </QAPair>
+      </QAPairs>
+    </Document>
+    """
+    docs = parse_medquad_xml(xml.encode("utf-8"), "DupTest.xml")
+    assert len(docs) == 2
+    assert docs[0].medquad_id != docs[1].medquad_id
+
+
+def test_index_medquad_deduplicates_identical_ids(tmp_path, monkeypatch) -> None:
+    """Verify index_medquad deduplicates colliding medquad_ids before calling upsert."""
+    import zipfile
+    import config
+    from src.central.public import medquad as mq_mod
+
+    zip_path = tmp_path / "medquad.zip"
+    with zipfile.ZipFile(zip_path, "w") as z:
+        z.writestr("a/sample.xml", CANNED_MEDQUAD_XML)
+        z.writestr("a/sample.xml", CANNED_MEDQUAD_XML)
+
+    seen_batches: list[list[str]] = []
+
+    class FakeCol:
+        def count(self) -> int:
+            return len(seen_batches[0]) if seen_batches else 0
+
+        def upsert(self, ids, documents, metadatas) -> None:
+            assert len(ids) == len(set(ids)), f"Duplicate IDs passed to upsert: {ids}"
+            seen_batches.append(list(ids))
+
+    monkeypatch.setattr(config, "PUBLIC_STORAGE_DIR", tmp_path)
+    monkeypatch.setattr(config, "MEDQUAD_LOCAL_PATH", str(zip_path))
+    monkeypatch.setattr(mq_mod, "get_medquad_collection", lambda: FakeCol())
+
+    count = mq_mod.index_medquad()
+    assert count == 2
+    assert len(seen_batches) == 1
+
+
 def test_first_two_sentences_boundary() -> None:
     """Verify first_two_sentences returns exactly up to two sentences."""
     text = "First sentence here. Second sentence follows! Third sentence must be dropped? Fourth sentence."

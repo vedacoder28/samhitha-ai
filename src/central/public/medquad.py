@@ -88,7 +88,7 @@ def parse_medquad_xml(xml_bytes: bytes, source_name: str) -> list[MedquadDoc]:
     source_elem = root.find(".//Source")
     nih_source = source_elem.text.strip() if source_elem is not None and source_elem.text else "NIH / NLM"
 
-    for qa in root.findall(".//QAPair"):
+    for idx, qa in enumerate(root.findall(".//QAPair")):
         q_elem = qa.find("Question")
         a_elem = qa.find("Answer")
 
@@ -110,8 +110,9 @@ def parse_medquad_xml(xml_bytes: bytes, source_name: str) -> list[MedquadDoc]:
             or ""
         ).strip()
 
-        qid_seed = f"{source_name}_{q_text}"
-        mq_id = "MQ-" + hashlib.sha1(qid_seed.encode("utf-8")).hexdigest()[:8]
+        pid = (qa.get("pid") or str(idx)).strip()
+        qid_seed = f"{source_name}_{pid}_{qtype}_{q_text}_{a_text}"
+        mq_id = "MQ-" + hashlib.sha1(qid_seed.encode("utf-8")).hexdigest()[:12]
 
         docs.append(
             MedquadDoc(
@@ -166,7 +167,9 @@ def index_medquad(
                 try:
                     with open(xml_file, "rb") as f:
                         data = f.read()
-                    extracted_items.extend(parse_medquad_xml(data, xml_file.name))
+                    extracted_items.extend(
+                        parse_medquad_xml(data, str(xml_file.relative_to(p)))
+                    )
                 except Exception:
                     pass
 
@@ -204,11 +207,19 @@ def index_medquad(
             )
         return 0
 
+    # Deduplicate by medquad_id so ChromaDB upsert never receives duplicate IDs in a batch
+    unique_items: list[MedquadDoc] = []
+    seen_ids: set[str] = set()
+    for item in extracted_items:
+        if item.medquad_id not in seen_ids:
+            seen_ids.add(item.medquad_id)
+            unique_items.append(item)
+
     # Index into Chroma in batches of 256
     batch_size = 256
-    total = len(extracted_items)
+    total = len(unique_items)
     for i in range(0, total, batch_size):
-        batch = extracted_items[i : i + batch_size]
+        batch = unique_items[i : i + batch_size]
         ids = [b.medquad_id for b in batch]
         docs = [f"Focus: {b.focus}\nQuestion: {b.question}\nAnswer: {b.answer}" for b in batch]
         metadatas = [
