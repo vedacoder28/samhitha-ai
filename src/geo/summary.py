@@ -152,13 +152,23 @@ def build_summary(
     diagnosis = clinical.get("primary_diagnosis", "Unspecified Condition")
     comorbidities = clinical.get("comorbidities", [])
     allergies = clinical.get("allergies", [])
-    effective_drugs = clinical.get("effective_drugs", [])
-    contraindicated_drugs = clinical.get("contraindicated_drugs", [])
+    effective_drugs = clinical.get("effective_drugs") or outcome.get("effective_drugs") or []
+    contraindicated_drugs = clinical.get("contraindicated_drugs") or outcome.get("contraindicated_drugs") or []
     vitals = clinical.get("vitals", {}) or record.get("vitals", {})
 
     status = outcome.get("status", "Improved")
     days_to_recovery = outcome.get("days_to_recovery")
-    admitted_val = 1 if outcome.get("admitted_30d") else 0
+    raw_adm = outcome.get("admitted_30d")
+    if raw_adm is None:
+        raw_adm = outcome.get("admitted_or_readmitted_30d")
+
+    admitted_val: Optional[int] = None
+    if raw_adm is True or raw_adm == 1 or str(raw_adm).strip().lower() in ("yes", "true", "1", "admitted"):
+        admitted_val = 1
+    elif raw_adm is False or raw_adm == 0 or str(raw_adm).strip().lower() in ("no", "false", "0", "not admitted"):
+        admitted_val = 0
+    else:
+        admitted_val = None
     treatment_changed = bool(outcome.get("treatment_changed"))
     change_reason = outcome.get("change_reason") if treatment_changed else None
     visit_week = _compute_visit_week(record.get("visit_date"))

@@ -450,7 +450,7 @@ def test_autoincrement_generates_sequential_ids_without_gaps(temp_data_dir: path
     upsert_card(hospital, {
         "patient_id": id1, "department": "Cardiology", "primary_diagnosis": "Chronic Stable Angina",
         "dx_concept": "chronic_stable_angina", "comorbidity_concepts_csv": "",
-        "status": "Improved", "visit_week": "2026-W11",
+        "status": "Improved", "visit_week": "2026-W11", "admitted_30d": None,
     })
 
     id2 = next_patient_id(hospital, "Cardiology")
@@ -460,7 +460,7 @@ def test_autoincrement_generates_sequential_ids_without_gaps(temp_data_dir: path
     upsert_card(hospital, {
         "patient_id": id2, "department": "Cardiology", "primary_diagnosis": "Chronic Stable Angina",
         "dx_concept": "chronic_stable_angina", "comorbidity_concepts_csv": "",
-        "status": "Improved", "visit_week": "2026-W11",
+        "status": "Improved", "visit_week": "2026-W11", "admitted_30d": None,
     })
 
     id3 = next_patient_id(hospital, "Cardiology")

@@ -200,12 +200,15 @@ def group_summary(
 
     local_cases = []
     for c, s in scored_pairs[:3]:
+        eff_str = c.get("effective_drugs_csv") or ""
+        tx_part = f"; Regimen: {eff_str}" if eff_str else ""
         local_cases.append(
             {
                 "patient_id": c.get("patient_id"),
-                "headline": f"{c.get('primary_diagnosis')} ({c.get('age_bracket')}, {c.get('gender')}) - {c.get('status')}",
+                "headline": f"{c.get('primary_diagnosis')} ({c.get('age_bracket')}, {c.get('gender')}) - {c.get('status')}{tx_part}",
                 "badges": f"{c.get('department')} | eGFR: {c.get('egfr_band')}",
                 "similarity": round(s, 3),
+                "effective_drugs": eff_str,
             }
         )
     res_dict["local_cases"] = local_cases

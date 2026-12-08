@@ -27,10 +27,22 @@ class MedquadDoc:
     answer: str
     source_file: str
     url: str
+    source_name: str = "NIH / NLM"
+    qtype: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         """Convert MedquadDoc instance to dictionary."""
         return asdict(self)
+
+
+def first_two_sentences(text: str) -> str:
+    """Extract up to the first two sentences cut cleanly at a sentence boundary."""
+    if not text:
+        return ""
+    sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+", text.strip()) if s.strip()]
+    if not sentences:
+        return text.strip()
+    return " ".join(sentences[:2])
 
 
 def get_public_dir() -> pathlib.Path:
@@ -40,21 +52,25 @@ def get_public_dir() -> pathlib.Path:
     return p_dir
 
 
-def get_medquad_collection() -> chromadb.Collection:
+def get_medquad_collection() -> Optional[chromadb.Collection]:
     """Return persistent ChromaDB collection for MedQuAD index."""
-    chroma_dir = get_public_dir() / "chroma"
-    chroma_dir.mkdir(parents=True, exist_ok=True)
-    client = chromadb.PersistentClient(path=str(chroma_dir))
+    try:
+        chroma_dir = get_public_dir() / "chroma"
+        chroma_dir.mkdir(parents=True, exist_ok=True)
+        client = chromadb.PersistentClient(path=str(chroma_dir))
 
-    embed_fn = get_embedding_function(config.EMBEDDING_BACKEND)
-    backend_suffix = get_embedding_backend_name(embed_fn)
-    collection_name = f"medquad_{backend_suffix}"
+        embed_fn = get_embedding_function(config.EMBEDDING_BACKEND)
+        backend_suffix = get_embedding_backend_name(embed_fn)
+        collection_name = f"medquad_{backend_suffix}"
 
-    return client.get_or_create_collection(
-        name=collection_name,
-        embedding_function=embed_fn,
-        metadata={"hnsw:space": "cosine"},
-    )
+        return client.get_or_create_collection(
+            name=collection_name,
+            embedding_function=embed_fn,
+            metadata={"hnsw:space": "cosine"},
+        )
+    except Exception as exc:
+        logger.warning("Failed to access MedQuAD collection: %s", exc)
+        return None
 
 
 def parse_medquad_xml(xml_bytes: bytes, source_name: str) -> list[MedquadDoc]:
@@ -68,6 +84,9 @@ def parse_medquad_xml(xml_bytes: bytes, source_name: str) -> list[MedquadDoc]:
 
     focus_elem = root.find(".//Focus")
     focus = focus_elem.text.strip() if focus_elem is not None and focus_elem.text else "General Health"
+
+    source_elem = root.find(".//Source")
+    nih_source = source_elem.text.strip() if source_elem is not None and source_elem.text else "NIH / NLM"
 
     for qa in root.findall(".//QAPair"):
         q_elem = qa.find("Question")
@@ -83,6 +102,14 @@ def parse_medquad_xml(xml_bytes: bytes, source_name: str) -> list[MedquadDoc]:
         if not q_text or not a_text:
             continue
 
+        qtype = (
+            q_elem.get("qtype")
+            or q_elem.get("question-type")
+            or qa.get("qtype")
+            or qa.get("question-type")
+            or ""
+        ).strip()
+
         qid_seed = f"{source_name}_{q_text}"
         mq_id = "MQ-" + hashlib.sha1(qid_seed.encode("utf-8")).hexdigest()[:8]
 
@@ -94,6 +121,8 @@ def parse_medquad_xml(xml_bytes: bytes, source_name: str) -> list[MedquadDoc]:
                 answer=a_text,
                 source_file=source_name,
                 url=f"https://github.com/abachaa/MedQuAD#{mq_id}",
+                source_name=nih_source,
+                qtype=qtype,
             )
         )
 
@@ -246,7 +275,7 @@ def search_medquad(
 ) -> list[MedquadDoc]:
     """Search MedQuAD vector collection enforcing maximum distance and keyword relevance gates."""
     col = get_medquad_collection()
-    if col.count() == 0 or not keywords:
+    if not col or col.count() == 0 or not keywords:
         return []
 
     query_str = " ".join(keywords)
@@ -290,7 +319,16 @@ def search_medquad(
                     answer=doc_text.split("Answer:")[-1].strip() if "Answer:" in doc_text else doc_text,
                     source_file=meta.get("source_file", ""),
                     url=meta.get("url", ""),
+                    source_name=meta.get("source_name", "NIH / NLM"),
+                    qtype=meta.get("qtype", ""),
                 )
             )
 
-    return matches
+    # Prefer treatment-type questions
+    matches.sort(
+        key=lambda m: (
+            "treatment" in (m.qtype or "").lower() or "treatment" in m.question.lower()
+        ),
+        reverse=True,
+    )
+    return matches[:2]

@@ -23,7 +23,7 @@ def build_peer_view(
     """Construct a privacy-preserving, disclosure-controlled peer view of cohort statistics."""
     n = stats.get("matching_cases", 0)
 
-    # 1. Cohort size below sharing threshold (<5 cases)
+    # 1. Cohort size below sharing threshold
     if n < config.K_MIN_SHARE:
         return {
             "hospital": hospital,
@@ -39,7 +39,7 @@ def build_peer_view(
             "recovery_days": None,
             "treatments": [],
             "treatment_changes": {"count": 0, "reasons": {}},
-            "headline": "Cohort size below sharing threshold (<5 cases)",
+            "headline": f"Cohort size below sharing threshold (<{config.K_MIN_SHARE} cases)",
         }
 
     raw_outcomes = stats.get("outcomes", {}) or {}
@@ -61,6 +61,12 @@ def build_peer_view(
         top_drug = raw_treatments[0]
         top_drug_name = top_drug.get("drug", "Standard Care")
         top_drug_cases = top_drug.get("cases", 0)
+
+    if top_drug_cases >= 5:
+        top_drug_cases_str = "5-9 cases"
+    else:
+        pub_top = _suppress_count(top_drug_cases, n)
+        top_drug_cases_str = "<3 cases" if pub_top == f"<{config.CELL_MIN}" else "suppressed cases"
 
     # Treatment changes count
     raw_tc = stats.get("treatment_changes", {}) or {}
@@ -84,9 +90,8 @@ def build_peer_view(
     else:
         changes_str = f"treatment changed in {pub_changes_count} cases."
 
-    # Tier 2: 5 <= n < RATE_NUMERIC_MIN_N (5 <= n < 10)
+    # Tier 2: K_MIN_SHARE <= n < RATE_NUMERIC_MIN_N
     if n < config.RATE_NUMERIC_MIN_N:
-        matching_cases_pub: Union[int, str] = "5-9"
         if p < 0.40:
             rate_band = "Low <40%"
         elif p <= 0.70:
@@ -95,6 +100,33 @@ def build_peer_view(
             rate_band = "High >70%"
 
         outcome_lcb = round(lower_bound, 1)
+
+        if n < 5:
+            # Under reduced cohort minimum in DEMO mode (k < 5), publish rate bands while keeping individual counts withheld
+            headline = (
+                f"2-4 similar cases: {rate_band} improved; "
+                f"recovery time withheld; "
+                f"most used: {top_drug_name} ({top_drug_cases_str}); "
+                f"{changes_str}"
+            )
+            return {
+                "hospital": hospital,
+                "query_hash": query_hash,
+                "eligible": True,
+                "matching_cases": "2-4",
+                "avg_similarity": round(stats.get("avg_similarity", 0.8), 2),
+                "improved_rate": None,
+                "outcome_lcb": outcome_lcb,
+                "rate_band": rate_band,
+                "rate_rounded": None,
+                "outcomes": pub_outcomes,
+                "recovery_days": {},
+                "treatments": [],
+                "treatment_changes": {"count": pub_changes_count, "reasons": pub_reasons},
+                "headline": headline,
+            }
+
+        matching_cases_pub: Union[int, str] = "5-9"
 
         # Outcomes: never publish exact integer counts for n < 10 to prevent summing to recover n
         pub_outcomes_tier2 = {k: "Suppressed" for k in raw_outcomes}
@@ -130,7 +162,7 @@ def build_peer_view(
 
         pub_changes_tier2: Union[int, str] = "Suppressed" if changes_count > 0 else 0
         headline = (
-            f"5-9 similar cases: {rate_band} improved; "
+            f"{matching_cases_pub} similar cases: {rate_band} improved; "
             f"recovery time withheld; "
             f"most used: {top_drug_name} ({top_drug_cases_str}); "
             f"{changes_str}"

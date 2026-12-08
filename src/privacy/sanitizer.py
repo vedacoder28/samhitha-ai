@@ -56,7 +56,7 @@ def build_public_keywords(
     # 1. Profile primary diagnosis
     diag = profile.get("diagnosis")
     if diag and isinstance(diag, str) and diag.strip():
-        cleaned_diag = diag.strip()
+        cleaned_diag = re.sub(r"\s*\([^)]*\)", "", diag).strip()
         if not re.search(r"\b(?:male|female|\d{1,3})\b", cleaned_diag, re.IGNORECASE):
             candidates.append(cleaned_diag)
 
@@ -65,19 +65,20 @@ def build_public_keywords(
     if isinstance(comorbs, list):
         for c in comorbs:
             if c and isinstance(c, str) and c.strip():
-                cleaned_c = c.strip()
+                cleaned_c = re.sub(r"\s*\([^)]*\)", "", c).strip()
                 if not re.search(
                     r"\b(?:male|female|\d{1,3})\b", cleaned_c, re.IGNORECASE
                 ):
                     candidates.append(cleaned_c)
 
     # 3. Medical terms and drugs from message
+    existing_text = " ".join(candidates).lower()
     tokens = re.findall(r"[A-Za-z0-9_-]+", message.lower())
     for tok in tokens:
         if tok in NON_CLINICAL_STOPWORDS or tok.isdigit() or len(tok) < 3:
             continue
 
-        if tok in COMMON_MEDICAL_TERMS or tok in EPONYMS or tok in SYNONYM_MAP:
+        if (tok in COMMON_MEDICAL_TERMS or tok in EPONYMS or tok in SYNONYM_MAP) and tok not in existing_text:
             candidates.append(tok)
 
     # Deduplicate while preserving order and filter any stray numbers / gender / ID tokens

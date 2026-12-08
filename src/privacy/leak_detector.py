@@ -118,7 +118,7 @@ def detect_leaks(
             age_int = int(age)
             age_patterns = [
                 rf"\b(?:age\s+|aged\s+){age_int}\b",
-                rf"\b{age_int}\s*(?:yo|y\.o\.|year[- ]old|years old|yrs|yr|y)\b",
+                rf"\b{age_int}\s*(?:-|–|\s)*(?:yo|y\.o\.|year(?:s)?[- ]*old|years old|years|year|yrs?|y)\b",
                 rf"\b{age_int}\s*(?:year(?:s)?|yrs?)\s+of\s+age\b",
             ]
             for pat in age_patterns:

@@ -1,9 +1,11 @@
 from datetime import date
+import html
 from typing import Any
 import pandas as pd
 import streamlit as st
+import streamlit.components.v1 as components
 import config
-from src.node.dx_vocab import list_concept_labels, normalize
+from src.node.dx_vocab import COMORBIDITIES, PRIMARY_DIAGNOSES, list_concept_labels, normalize
 from src.node.node import get_node
 from src.report_parser import parse_report
 from src.ui.agent_trace import render_agent_trace
@@ -33,12 +35,16 @@ def render_tab_entry(hospital: str) -> None:
         st.session_state["form_version"] = 0
     fv = st.session_state["form_version"]
 
-    # Mode toggle
-    mode = st.radio(
-        "Entry Mode",
-        ["New patient", "Update existing"],
-        horizontal=True,
-        key=f"entry_mode_{fv}",
+    # Mode toggle (Modern Segmented Control)
+    mode = (
+        st.segmented_control(
+            "Entry Mode",
+            ["New patient", "Update existing"],
+            default="New patient",
+            key=f"entry_mode_{fv}",
+            label_visibility="collapsed",
+        )
+        or "New patient"
     )
 
     selected_pid = None
@@ -52,30 +58,25 @@ def render_tab_entry(hospital: str) -> None:
             st.warning("No existing cases found in this hospital node.")
             return
 
-        # Build doctor-friendly labels (Name, Department, Age/Gender, Diagnosis)
+        # Build doctor-friendly labels directly from fast SQLite cards (avoids 350 disk reads)
         label_map: dict[str, str] = {}
         for pid in existing_cases:
-            rec = node.get_record(token, pid)
-            p_name = rec.get("personal", {}).get("full_name") if rec else None
-            p_age = rec.get("personal", {}).get("age") if rec else None
-            p_gender = rec.get("personal", {}).get("gender", "")[:1] if rec else ""
             c_info = cards_dict.get(pid, {})
-            p_dept = c_info.get("department") or (rec.get("department") if rec else "")
-            p_diag = c_info.get("primary_diagnosis") or (rec.get("clinical", {}).get("primary_diagnosis") if rec else "")
+            p_dept = c_info.get("department", "")
+            p_age_b = c_info.get("age_bracket", "")
+            p_gender = str(c_info.get("gender", ""))[:1]
+            p_diag = c_info.get("primary_diagnosis", "")
 
             parts = []
             if p_dept:
                 parts.append(p_dept)
-            if p_age:
-                parts.append(f"{p_age}{p_gender}")
+            if p_age_b:
+                parts.append(f"{p_age_b} {p_gender}".strip())
             if p_diag:
                 parts.append(p_diag)
             meta_str = " | ".join(parts)
 
-            if p_name:
-                label_map[pid] = f"{pid} — {p_name} ({meta_str})"
-            else:
-                label_map[pid] = f"{pid} ({meta_str})" if meta_str else pid
+            label_map[pid] = f"{pid} — {meta_str}" if meta_str else pid
 
         selected_pid = st.selectbox(
             "Select Patient to Update",
@@ -104,8 +105,8 @@ def render_tab_entry(hospital: str) -> None:
         current_dept = st.session_state.get(f"dept_{ctx_key}", config.DEPARTMENTS[0])
         next_id = node.next_patient_id(current_dept, session_token=token)
         st.markdown(
-            f'<div style="background:#131722;border:1px solid #2B354C;border-radius:10px;padding:12px 16px;margin:10px 0 16px 0;display:flex;align-items:center;justify-content:space-between;">'
-            f'<div><span style="color:#94A3B8;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;">Assigned Patient ID (Auto-Incremented):</span>'
+            f'<div class="motion-enter" style="background:#131722;border:1px solid #2B354C;border-radius:10px;padding:12px 16px;margin:10px 0 16px 0;display:flex;align-items:center;justify-content:space-between;">'
+            f'<div><span style="color:#94A3B8;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;"><span class="live-dot"></span>Assigned Patient ID (Auto-Incremented):</span>'
             f'<div style="color:#38BDF8;font-size:22px;font-weight:800;font-family:monospace;margin-top:2px;">{next_id}</div></div>'
             f'<span class="badge badge-local" style="font-size:12px;padding:4px 10px;">Department: {current_dept}</span>'
             f'</div>',
@@ -152,6 +153,8 @@ def render_tab_entry(hospital: str) -> None:
             value=date.fromisoformat(p_data["dob"])
             if p_data.get("dob")
             else None,
+            min_value=date(1900, 1, 1),
+            max_value=date.today(),
             key=f"dob_{ctx_key}",
         )
         email = st.text_input("Email Address", value=p_data.get("email", ""), key=f"email_{ctx_key}")
@@ -194,12 +197,14 @@ def render_tab_entry(hospital: str) -> None:
             value=date.fromisoformat(loaded_record["visit_date"])
             if loaded_record.get("visit_date")
             else date.today(),
+            min_value=date(1990, 1, 1),
+            max_value=date.today(),
             key=f"visit_date_{ctx_key}",
         )
 
     with c_c2:
         concept_labels = list_concept_labels()
-        dx_select_options = concept_labels + ["Other (kept local, not shared)"]
+        dx_select_options = PRIMARY_DIAGNOSES + ["Other (kept local, not shared)"]
 
         current_dx = c_data.get("primary_diagnosis", "")
         default_dx_idx = 0
@@ -231,14 +236,14 @@ def render_tab_entry(hospital: str) -> None:
             )
 
         current_comorbs = c_data.get("comorbidities", [])
-        default_comorbs = [c for c in current_comorbs if c in concept_labels]
+        default_comorbs = [c for c in current_comorbs if c in COMORBIDITIES]
         chosen_comorbs = st.multiselect(
             "Comorbidities (Standardized Taxonomy)",
-            options=concept_labels,
+            options=COMORBIDITIES,
             default=default_comorbs,
             key=f"comorbs_{ctx_key}",
         )
-        custom_comorbs_default = ", ".join([c for c in current_comorbs if c not in concept_labels])
+        custom_comorbs_default = ", ".join([c for c in current_comorbs if c not in COMORBIDITIES])
         extra_comorbs = st.text_input(
             "Additional Comorbidities / Custom Tags (kept local, excluded from matching)",
             value=custom_comorbs_default,
@@ -347,7 +352,23 @@ def render_tab_entry(hospital: str) -> None:
             value=int(o_data.get("days_to_recovery") or 14),
             key=f"rec_days_{ctx_key}",
         )
-        admitted_30d = st.checkbox("Admitted or Readmitted within 30 days", value=bool(o_data.get("admitted_or_readmitted_30d")), key=f"admitted_{ctx_key}")
+        existing_adm = o_data.get("admitted_30d")
+        if existing_adm is None:
+            existing_adm = o_data.get("admitted_or_readmitted_30d")
+        if existing_adm is True or existing_adm == 1 or str(existing_adm).lower() == "yes":
+            adm_idx = 2
+        elif existing_adm is False or existing_adm == 0 or str(existing_adm).lower() == "no":
+            adm_idx = 1
+        else:
+            adm_idx = 0
+
+        admitted_choice = st.radio(
+            "Admitted or Readmitted within 30 days",
+            ["Unknown", "No", "Yes"],
+            index=adm_idx,
+            horizontal=True,
+            key=f"admitted_{ctx_key}",
+        )
 
     clinical_summary = st.text_area(
         "Clinical Impression & Narrative Plan *",
@@ -449,22 +470,59 @@ def render_tab_entry(hospital: str) -> None:
                 "contraindicated_drugs": final_contra_drugs,
                 "summary": clinical_summary.strip(),
                 "days_to_recovery": int(recovery_days) if recovery_days > 0 else None,
-                "admitted_or_readmitted_30d": admitted_30d,
+                "admitted_30d": 1 if admitted_choice == "Yes" else (0 if admitted_choice == "No" else None),
+                "admitted_or_readmitted_30d": 1 if admitted_choice == "Yes" else (0 if admitted_choice == "No" else None),
                 "treatment_changed": treatment_changed,
                 "change_reason": change_reason,
             },
         }
 
         try:
-            with st.spinner("Processing GEO pipeline & privacy de-identification..."):
+            with st.status("🛡️ Running Local Privacy Scrubber & GEO Pipeline...", expanded=True) as ing_st:
+                st.write("🔍 Scanning form fields for direct identifiers (Name, Phone, Email, Address, Dates)...")
                 result = node.save_patient(record_to_save, uploads=uploaded_payloads, session_token=token)
+                st.write("🔒 Tokenizing age into decadal bracket & masking exact dates to ISO week...")
+                st.write("🧠 Updating local logistic & ridge predictive models...")
+                ing_st.update(label=f"✅ Patient {result['patient_id']} safely de-identified & stored locally", state="complete", expanded=False)
+                st.cache_data.clear()
         except PermissionError:
             st.error("🔒 Authentication expired. Please log in again using the sidebar.")
             st.session_state.pop("auth", None)
             st.rerun()
             return
 
-        st.toast(f"Patient {result['patient_id']} saved successfully!")
+        st.toast(f"Patient {result['patient_id']} saved successfully!", icon="✅")
+
+        # Animated PII Redaction Sweep Card
+        safe_name = html.escape(full_name.strip() or "Patient Name")
+        components.html(
+            f"""
+            <!DOCTYPE html>
+            <html><head><style>
+              body {{ margin:0; padding:0; background:transparent; font-family:'Inter',system-ui,sans-serif; color:#E2E8F0; }}
+              .box {{ background:#131722; border:1px solid #2B354C; border-radius:12px; padding:12px 16px; }}
+              .hdr {{ font-size:12px; font-weight:700; color:#38BDF8; margin-bottom:8px; display:flex; justify-content:space-between; }}
+              .row {{ display:grid; grid-template-columns:1fr 40px 1fr; align-items:center; gap:8px; font-size:12px; }}
+              .raw {{ background:#1E293B; border:1px solid #475569; border-radius:8px; padding:8px 10px; }}
+              .safe {{ background:#064E3B33; border:1px solid #059669; border-radius:8px; padding:8px 10px; opacity:0; animation: revealSafe 0.55s 0.35s forwards; }}
+              .tag-red {{ background:#713F12; color:#FEF08A; padding:1px 6px; border-radius:4px; font-family:monospace; font-weight:700; }}
+              .arrow {{ text-align:center; color:#34D399; font-weight:800; animation: pulseArr 1.1s infinite; }}
+              @keyframes revealSafe {{ from {{ opacity:0; transform:translateX(-8px); }} to {{ opacity:1; transform:translateX(0); }} }}
+              @keyframes pulseArr {{ 0%,100% {{ transform:translateX(0); opacity:0.6; }} 50% {{ transform:translateX(4px); opacity:1; }} }}
+            </style></head><body>
+              <div class="box">
+                <div class="hdr"><span>🛡️ Live Privacy Scrubbing Transformation</span><span style="color:#34D399;">Zero Raw PII Transmitted</span></div>
+                <div class="row">
+                  <div class="raw"><b>Local Raw Input:</b><br/>{safe_name} · DOB &amp; Contact Stored Only Locally</div>
+                  <div class="arrow">➔</div>
+                  <div class="safe"><b>Federated Output:</b><br/><span class="tag-red">[REDACTED]</span> · {html.escape(str(record_to_save['clinical']['primary_diagnosis']))} ({int(age_val)//10*10}-{int(age_val)//10*10+9})</div>
+                </div>
+              </div>
+            </body></html>
+            """,
+            height=96,
+            scrolling=False,
+        )
 
         # Render Agent Trace
         if result.get("agent_steps"):

@@ -12,11 +12,13 @@ class Turn:
     intent: str
     status: str  # "ok", "public_only", "no_response", "refused"
     tool_calls: list[dict[str, Any]] = field(default_factory=list)
+    user_query: str = ""
     reply_text: str = ""
     sources: list[dict[str, Any]] = field(default_factory=list)
     citations: list[str] = field(default_factory=list)
     charts: dict[str, Any] = field(default_factory=dict)
     xai: Optional[dict[str, Any]] = None
+    board: Optional[dict[str, Any]] = None
     created_at: str = field(
         default_factory=lambda: datetime.now(timezone.utc).isoformat()
     )

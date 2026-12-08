@@ -1,0 +1,33 @@
+services:
+  samhita-ai:
+    build: .
+    container_name: samhita-ai-node
+    ports:
+      - "8501:8501"
+    volumes:
+      # Persists hospital SQLite DBs, ChromaDB vectors, and trained ML models outside container
+      - ./data:/app/data
+    environment:
+      - PORT=8501
+      - DEMO_MODE=${DEMO_MODE:-1}
+      - LLM_PROVIDER=${LLM_PROVIDER:-}
+      - LLM_MODEL=${LLM_MODEL:-}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - OPENAI_BASE_URL=${OPENAI_BASE_URL:-}
+      - NCBI_EMAIL=${NCBI_EMAIL:-}
+      - NCBI_API_KEY=${NCBI_API_KEY:-}
+      - FORCE_MOCK=${FORCE_MOCK:-}
+    restart: unless-stopped
+
+  # Optional 100% offline local LLM sidecar (uncomment for air-gapped hospital deployment):
+  # ollama:
+  #   image: ollama/ollama:latest
+  #   container_name: samhita-ollama
+  #   ports:
+  #     - "11434:11434"
+  #   volumes:
+  #     - ollama_data:/root/.ollama
+  #   restart: unless-stopped
+# volumes:
+#   ollama_data:

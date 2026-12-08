@@ -3,6 +3,7 @@ import time
 from typing import Any, Optional
 import config
 from src.central.chat.answer import generate_answer
+from src.central.chat.board import build_board
 from src.central.chat.router import classify_intent, extract_profile
 from src.central.chat.state import ConversationState, Turn
 from src.central.chat.tools import ToolCall, run_tool
@@ -42,9 +43,16 @@ def handle_message(
     session_token: Optional[str] = None,
 ) -> Turn:
     """Execute end-to-end chat orchestration: sanitization, tool dispatch, evaluation, and synthesis."""
-    if not hospital or hospital not in config.HOSPITALS:
-        hospital = config.HOSPITALS[0]
+    if hospital is not None and hospital not in config.HOSPITALS:
+        raise ValueError(
+            f"Valid hospital identifier required (must be one of {config.HOSPITALS}), got {hospital!r}"
+        )
+    hospital = hospital or config.HOSPITALS[0]
     turn_id = f"turn_{int(time.time() * 1000)}"
+
+    if llm is None and not config.USE_MOCK_LLM:
+        from src.llm_client import get_llm_client
+        llm = get_llm_client()
 
     # Step 1: Sanitize outbound text (user display text remains untouched)
     clean_text, removed = sanitize_query(text)
@@ -77,6 +85,7 @@ def handle_message(
             charts={},
             xai=None,
         )
+        turn.user_query = text
         state.messages.append({"role": "user", "content": text})
         state.messages.append({"role": "assistant", "content": reply})
         state.turns.append(turn)
@@ -97,6 +106,7 @@ def handle_message(
             charts={},
             xai=None,
         )
+        turn.user_query = text
         state.messages.append({"role": "user", "content": text})
         state.messages.append({"role": "assistant", "content": reply})
         state.turns.append(turn)
@@ -123,6 +133,7 @@ def handle_message(
             charts={},
             xai=None,
         )
+        turn.user_query = text
         state.messages.append({"role": "user", "content": text})
         state.messages.append({"role": "assistant", "content": reply})
         state.turns.append(turn)
@@ -146,6 +157,31 @@ def handle_message(
             charts={},
             xai=None,
         )
+        turn.user_query = text
+        state.messages.append({"role": "user", "content": text})
+        state.messages.append({"role": "assistant", "content": reply})
+        state.turns.append(turn)
+        return turn
+
+    # Ambiguous diagnosis clarification
+    if intent in ("ambiguous_diagnosis", "clarification_needed"):
+        reply = (
+            "**Clarification needed:** 'Kidney failure' can refer to either Acute Kidney Injury (AKI) or Chronic Kidney Disease (CKD). "
+            "Please specify which condition you would like to consult on."
+        )
+        turn = Turn(
+            id=turn_id,
+            role="assistant",
+            intent=intent,
+            status="no_response",
+            tool_calls=[],
+            reply_text=reply,
+            sources=[],
+            citations=[],
+            charts={},
+            xai=None,
+        )
+        turn.user_query = text
         state.messages.append({"role": "user", "content": text})
         state.messages.append({"role": "assistant", "content": reply})
         state.turns.append(turn)
@@ -165,11 +201,13 @@ def handle_message(
         from src.node.dx_vocab import list_concept_labels
 
         all_labels = list_concept_labels()
-        closest = difflib.get_close_matches(diag, all_labels, n=5)
+        # Find substring matches first (e.g. 'Cancer' -> all specific cancer types)
+        substring_matches = [lbl for lbl in all_labels if diag.lower() in lbl.lower()]
+        closest = substring_matches[:8] if substring_matches else difflib.get_close_matches(diag, all_labels, n=5)
         options_md = "\n".join(f"- **{lbl}**" for lbl in closest) if closest else "No close matching concepts found."
         reply = (
-            f"The diagnosis '{diag}' is not recognized in our curated clinical taxonomy. "
-            f"Please choose from the closest options below or refine your query:\n\n{options_md}"
+            f"The diagnosis '{diag}' is too broad or not directly recognized in our curated clinical taxonomy. "
+            f"Please choose from the specific conditions below or refine your query:\n\n{options_md}"
         )
         turn = Turn(
             id=turn_id,
@@ -183,6 +221,7 @@ def handle_message(
             charts={},
             xai=None,
         )
+        turn.user_query = text
         state.messages.append({"role": "user", "content": text})
         state.messages.append({"role": "assistant", "content": reply})
         state.turns.append(turn)
@@ -206,6 +245,7 @@ def handle_message(
             charts={},
             xai=None,
         )
+        turn.user_query = text
         state.messages.append({"role": "user", "content": text})
         state.messages.append({"role": "assistant", "content": reply})
         state.turns.append(turn)
@@ -331,6 +371,7 @@ def handle_message(
             charts={},
             xai=None,
         )
+        turn.user_query = text
         state.messages.append({"role": "user", "content": text})
         state.messages.append({"role": "assistant", "content": reply})
         state.turns.append(turn)
@@ -409,8 +450,25 @@ def handle_message(
         xai_data=xai_data,
         history_messages=history_last,
         llm=llm,
+        profile=updated_profile,
     )
-    final_reply = reply_body + FOOTER_CAPTION
+    if FOOTER_CAPTION.strip() in reply_body:
+        final_reply = reply_body
+    else:
+        final_reply = reply_body + FOOTER_CAPTION
+
+    board_data = build_board(
+        local_summary=local_summary,
+        peer_ranking=ranking_data,
+        peer_summaries=peer_summaries,
+        pubmed_docs=pubmed_docs,
+        medquad_docs=medquad_docs,
+        status_info={
+            "pubmed": tc_pubmed.result_payload.get("status", "ok") if isinstance(tc_pubmed.result_payload, dict) else "ok",
+            "medquad": tc_medquad.result_payload.get("status", "ok") if isinstance(tc_medquad.result_payload, dict) else "ok",
+        },
+        hospital=hospital,
+    )
 
     turn = Turn(
         id=turn_id,
@@ -423,7 +481,9 @@ def handle_message(
         citations=used_cits,
         charts=charts_data,
         xai=xai_data,
+        board=board_data,
     )
+    turn.user_query = text
     state.messages.append({"role": "user", "content": text})
     state.messages.append({"role": "assistant", "content": final_reply})
     state.turns.append(turn)

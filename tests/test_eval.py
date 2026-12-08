@@ -84,6 +84,8 @@ def test_evaluate_self_retrieval_with_sufficient_cases(
     assert 0.0 <= eval_res["geo_precision_5"] <= 1.0
     assert 0.0 <= eval_res["raw_recall_5"] <= 1.0
     assert 0.0 <= eval_res["geo_recall_5"] <= 1.0
+    assert "delta_mrr" in eval_res
+    assert isinstance(eval_res["delta_mrr"], (int, float))
     assert eval_res["disclaimer"] == "indicative, small corpus"
     assert len(eval_res["cases"]) >= 1
 

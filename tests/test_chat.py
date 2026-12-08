@@ -159,7 +159,7 @@ def test_answer_validation_rejects_hallucinated_number_and_misattributed_citatio
     )
     ans1, cits1 = generate_answer(evidence, status="ok", llm=fake_llm_fabricated_num)
     # Must reject and fall back to deterministic answer
-    assert "Clinical evidence from similar patient cohorts" in ans1
+    assert "What similar patients received" in ans1
     assert "3 cases" not in ans1
 
     # 2. Fake LLM misattributes evidence number '80' to PubMed citation
@@ -168,7 +168,7 @@ def test_answer_validation_rejects_hallucinated_number_and_misattributed_citatio
     )
     ans2, cits2 = generate_answer(evidence, status="ok", llm=fake_llm_misattributed)
     # Must reject and fall back to deterministic answer
-    assert "Clinical evidence from similar patient cohorts" in ans2
+    assert "What similar patients received" in ans2
 
 
 def test_stream_text_round_trips() -> None:

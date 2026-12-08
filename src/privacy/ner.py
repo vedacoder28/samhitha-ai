@@ -76,20 +76,41 @@ def is_spacy_available() -> bool:
     return get_nlp() is not None
 
 
+FACILITY_TOKENS: set[str] = {
+    "institute",
+    "hospital",
+    "clinic",
+    "foundation",
+    "center",
+    "centre",
+    "department",
+    "ward",
+    "dispensary",
+    "sanatorium",
+    "infirmary",
+    "trust",
+    "society",
+    "laboratory",
+    "laboratories",
+    "labs",
+}
+
+
 def is_eponym_or_whitelisted(
     text: str, dynamic_vocab: Optional[set[str]] = None
 ) -> bool:
     """Check if an entity text or prefix corresponds to a medical eponym or clinical term."""
     clean = text.lower().strip(".,;:?!'\"()[]{}")
-    if is_whitelisted(clean, dynamic_vocab):
-        return True
-
     tokens = re.findall(r"\w+", clean)
     if not tokens:
         return True
 
-    # If any token is in COMMON_MEDICAL_TERMS or dynamic vocab, do not redact
-    if any(is_whitelisted(tok, dynamic_vocab) for tok in tokens):
+    # If any token is an organizational / facility indicator, NEVER whitelist as a clinical condition
+    if any(tok in FACILITY_TOKENS for tok in tokens):
+        return False
+
+    # Exact full match against medical dictionary or dynamic vocab
+    if is_whitelisted(clean, dynamic_vocab):
         return True
 
     # Check if first token or combination matches an eponym (e.g. "Parkinson's disease")
@@ -100,6 +121,39 @@ def is_eponym_or_whitelisted(
     for ep in EPONYMS:
         if clean.startswith(ep):
             return True
+
+    # Multi-word clinical phrase: ALL content tokens must be recognized clinical terms
+    # (e.g. "acute kidney injury", "heart failure")
+    # A single matching token like "heart" in "Sri Jayadeva Heart" does NOT whitelist the entity
+    clinical_stopwords = {
+        "of",
+        "in",
+        "and",
+        "the",
+        "with",
+        "due",
+        "to",
+        "stage",
+        "type",
+        "grade",
+        "class",
+        "m",
+        "f",
+        "male",
+        "female",
+        "yo",
+        "yr",
+        "years",
+        "old",
+    }
+    non_digits = [tok for tok in tokens if not tok.isdigit()]
+    if not non_digits:
+        return True
+
+    # Multi-word clinical phrase or staging (e.g. "Grade 2", "Stage 3", "heart failure")
+    # All non-digit tokens must be clinical terms or clinical framing stopwords
+    if all(tok in clinical_stopwords or is_whitelisted(tok, dynamic_vocab) for tok in non_digits):
+        return True
 
     return False
 

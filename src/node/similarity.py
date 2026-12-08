@@ -100,8 +100,33 @@ def _get_card_comorbidity_concepts(card: Any) -> set[str]:
     return set()
 
 
+def get_match_type(q: ScrubbedQuery, card: dict[str, Any]) -> Optional[str]:
+    """Determine match type ('primary' or 'comorbid') strictly by concept ID."""
+    q_dx = _get_query_dx_concept(q)
+    c_dx = _get_card_dx_concept(card)
+    if not q_dx:
+        return None
+
+    # Distinct concepts can never match on either path (e.g. pulmonary_hypertension != hypertension)
+    if q_dx == "hypertension" and c_dx == "pulmonary_hypertension":
+        return None
+    if q_dx == "pulmonary_hypertension" and c_dx == "hypertension":
+        return None
+
+    # Check primary diagnosis match strictly by concept ID
+    if c_dx and q_dx == c_dx:
+        return "primary"
+
+    # Check comorbidity concepts strictly by concept ID
+    c_comorbs = _get_card_comorbidity_concepts(card)
+    if q_dx in c_comorbs:
+        return "comorbid"
+
+    return None
+
+
 def diagnosis_match(q: ScrubbedQuery, card: dict[str, Any]) -> bool:
-    """Check if query diagnosis matches card primary diagnosis via concept normalization."""
+    """Check if query diagnosis matches card primary diagnosis via concept ID equality."""
     q_dx = _get_query_dx_concept(q)
     c_dx = _get_card_dx_concept(card)
     return bool(q_dx and c_dx and q_dx == c_dx)
@@ -109,10 +134,13 @@ def diagnosis_match(q: ScrubbedQuery, card: dict[str, Any]) -> bool:
 
 def case_similarity(q: ScrubbedQuery, card: dict[str, Any]) -> float:
     """Compute weighted cohort similarity: W_DX*1.0 + W_COM*comorb + W_AGE*age."""
-    q_dx = _get_query_dx_concept(q)
-    c_dx = _get_card_dx_concept(card)
-    dx_match = bool(q_dx and c_dx and q_dx == c_dx)
-    dx_score = 1.0 if dx_match else 0.0
+    m_type = get_match_type(q, card)
+    if m_type == "primary":
+        dx_score = 1.0
+    elif m_type == "comorbid":
+        dx_score = 0.5
+    else:
+        dx_score = 0.0
 
     q_comorbs = _get_query_comorbidity_concepts(q)
     c_comorbs = _get_card_comorbidity_concepts(card)
@@ -140,10 +168,7 @@ def case_similarity(q: ScrubbedQuery, card: dict[str, Any]) -> float:
 
 def relevance_gate(q: ScrubbedQuery, card: dict[str, Any]) -> bool:
     """Enforce exact primary diagnosis concept match, similarity threshold, and department filter."""
-    q_dx = _get_query_dx_concept(q)
-    c_dx = _get_card_dx_concept(card)
-
-    if not q_dx or not c_dx or q_dx != c_dx:
+    if not diagnosis_match(q, card):
         return False
 
     if q.department and isinstance(card, dict) and card.get("department"):

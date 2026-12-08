@@ -45,7 +45,9 @@ def run_tool(
             gender = profile.get("gender")
             egfr_val = profile.get("egfr")
             band = egfr_band(egfr_val) if egfr_val is not None else None
-            req = args.get("hospital") or config.HOSPITALS[0]
+            req = args.get("hospital")
+            if not req or req not in config.HOSPITALS:
+                raise ValueError(f"Valid hospital argument required, got {req!r}")
 
             query = ScrubbedQuery(
                 diagnosis=diag,
@@ -67,7 +69,9 @@ def run_tool(
             )
 
         elif name == "query_local_node":
-            hospital = args.get("hospital", "Hospital A")
+            hospital = args.get("hospital")
+            if not hospital or hospital not in config.HOSPITALS:
+                raise ValueError(f"Valid hospital argument required, got {hospital!r}")
             query: ScrubbedQuery = args["query"]
             session_token = args.get("session_token")
             node = get_node(hospital)
@@ -85,7 +89,9 @@ def run_tool(
             )
 
         elif name == "query_peer_nodes":
-            hospital = args.get("hospital", "Hospital A")
+            hospital = args.get("hospital")
+            if not hospital or hospital not in config.HOSPITALS:
+                raise ValueError(f"Valid hospital argument required, got {hospital!r}")
             query: ScrubbedQuery = args["query"]
             session_token = args.get("session_token")
             scores = rank_peers(
@@ -118,7 +124,10 @@ def run_tool(
                 args_summary=f"Keywords: {pub_res.get('keywords', [])}",
                 state="done",
                 result_summary=f"{len(mq_docs)} QA answers retrieved ({pub_res['status']['medquad']})",
-                result_payload={"docs": [d.to_dict() for d in mq_docs]},
+                result_payload={
+                    "docs": [d.to_dict() for d in mq_docs],
+                    "status": pub_res["status"]["medquad"],
+                },
                 duration_ms=round(dt, 2),
             )
 
@@ -134,7 +143,10 @@ def run_tool(
                 args_summary=f"Keywords: {pub_res.get('keywords', [])}",
                 state="done",
                 result_summary=f"{len(pm_docs)} articles retrieved ({pub_res['status']['pubmed']})",
-                result_payload={"docs": [d.to_dict() for d in pm_docs]},
+                result_payload={
+                    "docs": [d.to_dict() for d in pm_docs],
+                    "status": pub_res["status"]["pubmed"],
+                },
                 duration_ms=round(dt, 2),
             )
 

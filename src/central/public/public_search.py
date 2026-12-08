@@ -1,7 +1,7 @@
 import re
 from typing import Any, Optional
 from src.central.public.medquad import MedquadDoc, get_medquad_collection, search_medquad
-from src.central.public.pubmed import PubmedDoc, search_pubmed
+from src.central.public.pubmed import PubmedDoc, is_doc_relevant, search_pubmed
 from src.privacy.sanitizer import build_public_keywords, sanitize_query
 
 
@@ -26,19 +26,12 @@ def search_public(
     if keywords:
         raw_pubmed, p_stat = search_pubmed(keywords)
         pubmed_status = p_stat
-
-        # PubMed Relevance gate: >= 2 keyword tokens of len >= 4 in title+abstract (>=1 if single keyword)
-        valid_kw_tokens = [
-            k.lower() for k in keywords if len(k) >= 4 and not k.isdigit()
-        ]
-        min_required_matches = 1 if len(valid_kw_tokens) <= 1 else 2
+        if p_stat == "cached" and not raw_pubmed:
+            # Fall through to live search if cached docs were deemed irrelevant
+            raw_pubmed, pubmed_status = search_pubmed(keywords, bypass_cache=True)
 
         for doc in raw_pubmed:
-            searchable_text = f"{doc.title} {doc.abstract}".lower()
-            match_count = sum(
-                1 for tok in valid_kw_tokens if tok in searchable_text
-            )
-            if match_count >= min_required_matches:
+            if is_doc_relevant(doc, keywords):
                 # Truncate abstract excerpt to <= 300 chars
                 excerpt = (
                     doc.abstract[:297] + "..."
@@ -59,11 +52,15 @@ def search_public(
         pubmed_status = "no_keywords"
 
     # Step 4: Search MedQuAD
-    medquad_col = get_medquad_collection()
-    medquad_status = "ok" if medquad_col.count() > 0 else "not_indexed"
-    medquad_docs = (
-        search_medquad(keywords) if medquad_status == "ok" else []
-    )
+    medquad_docs = []
+    medquad_status = "not_indexed"
+    try:
+        medquad_col = get_medquad_collection()
+        if medquad_col and medquad_col.count() > 0:
+            medquad_status = "ok"
+            medquad_docs = search_medquad(keywords)
+    except Exception:
+        medquad_status = "not_indexed"
 
     return {
         "pubmed": pubmed_docs,

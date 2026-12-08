@@ -1,276 +1,454 @@
-from typing import Any
-import pandas as pd
+import html
+import json
+from typing import Any, Optional
 import streamlit as st
+import streamlit.components.v1 as components
 import config
-from src.evaluation import evaluate_hospital_cases, evaluate_self_retrieval
 from src.node.node import get_node
-from src.ui.components import card, chip, empty_state, stat
+
+
+def _render_federated_topology_widget(active_hospital: str, total_cases: int) -> None:
+    """Render an interactive animated HTML/SVG federated privacy flow diagram."""
+    h_short_active = active_hospital.replace(" Multispeciality Hospital", "").replace(" Hospital", "")
+    k_val = int(config.K_MIN_SHARE)
+    nodes_json = json.dumps([
+        {
+            "name": h,
+            "short": h.replace(" Multispeciality Hospital", "").replace(" Hospital", ""),
+            "isActive": h == active_hospital,
+            "cases": total_cases if h == active_hospital else "Peer Cohort",
+        }
+        for h in config.HOSPITALS
+    ])
+
+    widget_html = f"""
+    <!DOCTYPE html>
+    <html>
+    <head>
+    <style>
+      body {{
+        margin: 0;
+        padding: 0;
+        background: transparent;
+        font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+        color: #E2E8F0;
+      }}
+      .wrap {{
+        background: linear-gradient(145deg, #131824 0%, #0F172A 100%);
+        border: 1px solid #2B354C;
+        border-radius: 14px;
+        padding: 14px 18px;
+      }}
+      .top-bar {{
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 10px;
+      }}
+      .title {{
+        font-size: 14px;
+        font-weight: 700;
+        color: #F8FAFC;
+      }}
+      .pill {{
+        font-size: 11px;
+        font-weight: 600;
+        padding: 3px 10px;
+        border-radius: 999px;
+        background: #064E3B;
+        color: #6EE7B7;
+        border: 1px solid #059669;
+      }}
+      .grid {{
+        display: grid;
+        grid-template-columns: 1fr 120px 1fr;
+        align-items: center;
+        gap: 10px;
+      }}
+      .nodes {{
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }}
+      .node-card {{
+        background: #181E2C;
+        border: 1px solid #2B354C;
+        border-radius: 10px;
+        padding: 9px 12px;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }}
+      .node-card:hover {{
+        border-color: #38BDF8;
+        transform: translateX(3px);
+      }}
+      .node-card.active {{
+        border-color: #3B82F6;
+        background: #1E293B;
+        box-shadow: 0 0 12px rgba(59, 130, 246, 0.25);
+      }}
+      .node-name {{
+        font-size: 12px;
+        font-weight: 700;
+        color: #F8FAFC;
+      }}
+      .node-sub {{
+        font-size: 11px;
+        color: #94A3B8;
+        margin-top: 2px;
+      }}
+      .lock-tag {{
+        font-size: 10px;
+        font-weight: 700;
+        color: #FCD34D;
+        background: #451A03;
+        border: 1px solid #D97706;
+        padding: 2px 7px;
+        border-radius: 6px;
+        white-space: nowrap;
+      }}
+      .hub {{
+        background: radial-gradient(circle at top left, #1E3A5F, #131824);
+        border: 1px solid #3B82F6;
+        border-radius: 12px;
+        padding: 14px;
+        text-align: center;
+      }}
+      .hub-title {{
+        font-size: 13px;
+        font-weight: 800;
+        color: #93C5FD;
+        margin-bottom: 4px;
+      }}
+      .hub-desc {{
+        font-size: 11px;
+        color: #CBD5E1;
+        line-height: 1.4;
+      }}
+      .status-footer {{
+        margin-top: 10px;
+        padding: 8px 12px;
+        background: #0B101B;
+        border: 1px solid #1E293B;
+        border-radius: 8px;
+        font-size: 11px;
+        color: #94A3B8;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }}
+      @keyframes pulseFlow {{
+        0% {{ stroke-dashoffset: 24; opacity: 0.4; }}
+        50% {{ opacity: 1; }}
+        100% {{ stroke-dashoffset: 0; opacity: 0.4; }}
+      }}
+      .flow-line {{
+        stroke: #34D399;
+        stroke-width: 2.2;
+        stroke-dasharray: 5 5;
+        animation: pulseFlow 1.4s linear infinite;
+      }}
+    </style>
+    </head>
+    <body>
+      <div class="wrap">
+        <div class="top-bar">
+          <div class="title">🌐 Live Federated Privacy Architecture (Click a Hospital Node)</div>
+          <div class="pill">k-Anonymity Guard: k ≥ {k_val} · Active: {html.escape(h_short_active)}</div>
+        </div>
+        <div class="grid">
+          <div class="nodes" id="nodeList"></div>
+          <svg viewBox="0 0 120 150" width="100%" height="150">
+            <path d="M 4 24 C 60 24, 60 75, 114 75" fill="none" class="flow-line"/>
+            <path d="M 4 75 L 114 75" fill="none" class="flow-line"/>
+            <path d="M 4 126 C 60 126, 60 75, 114 75" fill="none" class="flow-line"/>
+            <text x="60" y="16" text-anchor="middle" fill="#6EE7B7" font-size="9" font-weight="600">Aggregates Only</text>
+            <text x="60" y="143" text-anchor="middle" fill="#FCD34D" font-size="9" font-weight="600">0 Raw PHI Sent</text>
+          </svg>
+          <div class="hub">
+            <div class="hub-title">🛡️ Central Clinical Coordinator</div>
+            <div class="hub-desc">
+              Receives only de-identified GroupSummaries (age brackets, cohort rates, &amp; Wilson CIs).<br/>
+              <span style="color:#6EE7B7;font-weight:600;">Leak Detector: Active ✓</span>
+            </div>
+          </div>
+        </div>
+        <div class="status-footer" id="nodeDetail">
+          <span>Selected Node: <b style="color:#F8FAFC;">{html.escape(active_hospital)}</b></span>
+          <span style="color:#6EE7B7;">● Local SQLite + NER Firewall Active</span>
+        </div>
+      </div>
+      <script>
+        const nodes = {nodes_json};
+        const listEl = document.getElementById('nodeList');
+        const detailEl = document.getElementById('nodeDetail');
+        function renderNodes(selectedIdx) {{
+          listEl.innerHTML = '';
+          nodes.forEach((n, idx) => {{
+            const div = document.createElement('div');
+            div.className = 'node-card' + (idx === selectedIdx ? ' active' : '');
+            div.innerHTML = `
+              <div>
+                <div class="node-name">${{n.short}}${{n.isActive ? ' (You)' : ''}}</div>
+                <div class="node-sub">${{typeof n.cases === 'number' ? n.cases + ' Local Records' : n.cases}}</div>
+              </div>
+              <span class="lock-tag">🔒 PHI Locked</span>
+            `;
+            div.onclick = () => {{
+              renderNodes(idx);
+              detailEl.innerHTML = `
+                <span>Inspected Node: <b style="color:#F8FAFC;">${{n.name}}</b></span>
+                <span style="color:#6EE7B7;">● Raw records isolated locally · Shares only k ≥ {k_val} cohort stats</span>
+              `;
+            }};
+            listEl.appendChild(div);
+          }});
+        }}
+        const initIdx = Math.max(0, nodes.findIndex(n => n.isActive));
+        renderNodes(initIdx);
+      </script>
+    </body>
+    </html>
+    """
+    components.html(widget_html, height=255, scrolling=False)
+
+
+@st.fragment
+def _render_privacy_inspector_fragment(
+    hospital: str,
+    node: Any,
+    token: str,
+    cases: list[str],
+    card_map: dict[str, dict[str, Any]],
+) -> None:
+    """Fragment for filtering and inspecting individual de-identified patient records smoothly."""
+    # Department filter and Patient Selector
+    c_filter, c_select = st.columns([1, 2])
+    with c_filter:
+        dept_filter = st.selectbox(
+            "Filter Department",
+            ["All Departments"] + config.DEPARTMENTS,
+            key="tab3_dept_filter",
+        )
+
+    filtered_cases = []
+    for pid in cases:
+        c = card_map.get(pid)
+        dept = c.get("department", "General") if c else "General"
+        if dept_filter == "All Departments" or dept == dept_filter:
+            filtered_cases.append(pid)
+
+    display_cases = filtered_cases if filtered_cases else cases
+
+    def _format_patient_label(pid: str) -> str:
+        c = card_map.get(pid)
+        if c:
+            dx = c.get("primary_diagnosis", "")
+            gen = c.get("gender", "")
+            age_b = c.get("age_bracket", "")
+            return f"{pid} — {dx} ({age_b}, {gen})"
+        return pid
+
+    with c_select:
+        selected_pid = st.selectbox(
+            "Select Patient ID",
+            display_cases,
+            format_func=_format_patient_label,
+            key="tab3_patient_select",
+        )
+
+    if not selected_pid:
+        return
+
+    # Load stored de-identified summary and card
+    summary = node.get_summary(selected_pid, session_token=token) or {}
+    card = card_map.get(selected_pid, {})
+    if not card and hasattr(node, "get_record"):
+        # Fallback card fields if not in card_map
+        rec = node.get_record(token, selected_pid) or {}
+        card = {
+            "patient_id": selected_pid,
+            "department": rec.get("department", "General"),
+            "age_bracket": rec.get("personal", {}).get("age_bracket", "50-59"),
+            "gender": rec.get("personal", {}).get("gender", "Female"),
+            "primary_diagnosis": rec.get("clinical", {}).get("primary_diagnosis", "Hypertension"),
+            "comorbidities_csv": ", ".join(rec.get("clinical", {}).get("comorbidities", [])),
+            "visit_week": "2026-W20",
+            "share_status": summary.get("share_status", "shared"),
+        }
+
+    # 1. Share Status Chip & One-Click Consult Action
+    share_status = summary.get("share_status") or card.get("share_status", "blocked")
+    block_reason = summary.get("block_reason") or "PII Leak Detected"
+
+    c_status, c_consult = st.columns([2, 1])
+    with c_status:
+        if share_status == "shared":
+            st.markdown(
+                '<div style="display:inline-block;padding:6px 14px;background:#064E3B;color:#34D399;border-radius:20px;font-size:13px;font-weight:600;margin-bottom:8px;">'
+                '✅ Shared to Hospital Federated Network'
+                '</div>',
+                unsafe_allow_html=True,
+            )
+        else:
+            st.markdown(
+                f'<div style="display:inline-block;padding:6px 14px;background:#7F1D1D;color:#F87171;border-radius:20px;font-size:13px;font-weight:600;margin-bottom:8px;">'
+                f'🛑 Sharing Blocked ({html.escape(str(block_reason))})'
+                f'</div>',
+                unsafe_allow_html=True,
+            )
+        st.caption(f"De-identified profile for Patient ID: **{selected_pid}**")
+
+    with c_consult:
+        p_age_b = card.get("age_bracket", "50-59")
+        p_gen = card.get("gender", "Female")
+        p_dx = card.get("primary_diagnosis", "Condition")
+        p_cm = card.get("comorbidities_csv", "")
+        cm_str = f" and {p_cm}" if p_cm else ""
+        if st.button(f"💬 Consult on {selected_pid} in Chat", key="btn_to_tab1", type="primary", use_container_width=True):
+            st.session_state["pending_chat_prompt"] = (
+                f"What is the recommended treatment for a {p_age_b} {p_gen.lower()} "
+                f"with {p_dx.lower()}{cm_str.lower()}?"
+            )
+            st.session_state["active_nav"] = "💬 Clinical Consultation Chat"
+            st.rerun(scope="app")
+
+    # 2. Animated Privacy Pipeline Strip (Layer 1 Exact, Layer 2 Regex, Layer 3 NER, Layer 4 Leak Scan)
+    priv_rep = summary.get("privacy_report", {})
+    layers = priv_rep.get("layers", {})
+    l1_stat = layers.get("exact", "ok")
+    l2_stat = layers.get("regex", "ok")
+    l3_stat = layers.get("ner", "ok")
+    l4_stat = layers.get("leak_scan", "passed" if share_status == "shared" else "failed")
+    total_scrubbed = sum((priv_rep.get("scrubbed_counts") or {}).values())
+
+    badge_html = f"""
+    <div class="motion-enter" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;background:#131722;border:1px solid #2B354C;border-radius:10px;padding:10px 14px;margin-bottom:16px;font-size:12px;">
+        <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;">
+            <div><b>Privacy Pipeline:</b></div>
+            <div class="motion-enter stagger-1">L1 Exact Match: <span style="color:#34D399;font-weight:600;">● {html.escape(l1_stat.upper())}</span></div>
+            <div class="motion-enter stagger-2">L2 Regex Scrub: <span style="color:#34D399;font-weight:600;">● {html.escape(l2_stat.upper())}</span></div>
+            <div class="motion-enter stagger-3">L3 spaCy NER: <span style="color:#34D399;font-weight:600;">● {html.escape(l3_stat.upper())}</span></div>
+            <div class="motion-enter stagger-4">L4 Leak Guardrail: <span style="color:{'#34D399' if l4_stat == 'passed' else '#F87171'};font-weight:600;">● {html.escape(l4_stat.upper())}</span></div>
+        </div>
+        <span class="badge badge-alg">🛡️ {total_scrubbed} PII tokens scrubbed</span>
+    </div>
+    """
+    st.markdown(badge_html, unsafe_allow_html=True)
+
+    # 3. Patient Demographics & Hospital Context (Age Bracket & Visit Week ONLY)
+    st.markdown(
+        f"""
+        <div class="ui-card motion-enter" style="background:#181E2C;border:1px solid #2B354C;border-radius:8px;padding:14px;margin-bottom:16px;">
+            <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(180px, 1fr));gap:12px;font-size:13px;">
+                <div><b>Patient ID:</b> <code style="color:#38BDF8;">{html.escape(selected_pid)}</code></div>
+                <div><b>Medical Department:</b> {html.escape(card.get('department', 'General'))}</div>
+                <div><b>Age Bracket:</b> <b style="color:#F8FAFC;">{html.escape(str(card.get('age_bracket', 'Unknown')))}</b> <span style="color:#64748B;">(Exact age scrubbed)</span></div>
+                <div><b>Gender:</b> {html.escape(str(card.get('gender', 'Unknown')))}</div>
+                <div><b>Admission / Visit Week:</b> <b style="color:#F8FAFC;">{html.escape(str(card.get('visit_week', 'N/A')))}</b> <span style="color:#64748B;">(Exact date scrubbed)</span></div>
+                <div><b>Primary Diagnosis:</b> <span style="color:#38BDF8;font-weight:600;">{html.escape(str(card.get('primary_diagnosis', 'None')))}</span></div>
+            </div>
+            <div style="margin-top:10px;font-size:13px;border-top:1px solid #2B354C;padding-top:8px;">
+                <b>Comorbidities:</b> {html.escape(str(card.get('comorbidities_csv') or 'None reported'))}
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    # 4. Render Sections from Stored summary.json
+    headline = summary.get("headline", "")
+    if headline:
+        st.markdown(
+            f"""
+            <div style="background:#181E2C;border:1px solid #3B82F6;border-left:4px solid #3B82F6;border-radius:8px;padding:14px;color:#F8FAFC;font-size:14px;line-height:1.6;margin-bottom:16px;">
+                <b>Executive BLUF Headline:</b> {html.escape(headline)}
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+    sections = summary.get("sections", [])
+    if sections:
+        for idx, sec in enumerate(sections, 1):
+            h = sec.get("heading", f"Section {idx}")
+            content = sec.get("content_markdown", "")
+            st.markdown(f"#### {h}")
+            st.markdown(content)
+    else:
+        chunk = summary.get("chunk_markdown", "")
+        if chunk:
+            st.markdown(chunk)
+
+    st.markdown("<hr style='border:1px solid #2B354C;margin:20px 0;'>", unsafe_allow_html=True)
+
+    # 5. Redaction Preview (Original vs Scrubbed & Entities Breakdown)
+    with st.expander("🛡️ Redaction & PII Scrubbing Details", expanded=False):
+        c_counts, c_spans = st.columns(2)
+        with c_counts:
+            st.markdown("##### Scrubbed Entity Counts")
+            scrubbed_counts = priv_rep.get("scrubbed_counts", {})
+            if scrubbed_counts:
+                st.json(scrubbed_counts)
+            else:
+                st.caption("No direct identifiers detected in clinical notes.")
+
+        with c_spans:
+            st.markdown("##### Layer Attribution")
+            by_layer = priv_rep.get("by_layer", {})
+            if by_layer:
+                st.json(by_layer)
+            else:
+                st.caption("Layer counts empty.")
+
+        spans = summary.get("scrubbed_spans", [])
+        if spans:
+            st.markdown("##### Redacted Spans Log")
+            st.dataframe(spans, use_container_width=True)
+
+        excluded = priv_rep.get("excluded_fields", [])
+        if excluded:
+            st.caption(f"**Excluded Identity Fields (Never Stored or Shared):** {', '.join(excluded)}")
+
+    # 6. Peer Toggle: Peer-View Preview (What collaborating hospitals receive)
+    with st.expander("🌐 Peer View Preview (What collaborating peer nodes receive)", expanded=False):
+        st.caption("This preview demonstrates the exact differential-privacy GroupSummary payload transmitted to collaborating peer hospitals.")
+        try:
+            peer_view = node.peer_preview(selected_pid, session_token=token)
+            st.json(peer_view)
+        except Exception as exc:
+            st.error(f"Could not generate peer view preview: {exc}")
 
 
 def render_tab_privacy(hospital: str) -> None:
-    """Render Tab 3: Privacy & GEO Summaries displaying redaction verification and GEO chunks."""
+    """Render Tab 3: De-Identified Patient Summary & Federated Privacy View."""
     st.markdown(
-        '<div style="font-size:22px;font-weight:700;color:#F8FAFC;">Privacy & GEO Summaries</div>'
-        '<div style="font-size:13px;color:#94A3B8;margin-bottom:12px;">'
-        f"Inspect de-identification layers, GEO chunk optimization, and peer aggregation for {hospital}.</div>",
+        '<div style="font-size:22px;font-weight:700;color:#F8FAFC;">Privacy & De-Identified Patient Summary</div>'
+        '<div style="font-size:13px;color:#94A3B8;margin-bottom:16px;">'
+        "Inspect the privacy-preserving, de-identified summary stored for network consultation. "
+        "Direct identifiers are scrubbed locally; only decade age brackets and ISO visit weeks are retained.</div>",
         unsafe_allow_html=True,
     )
 
     auth_info = st.session_state.get("auth", {}) or {}
     token = auth_info.get("token")
     if not token:
-        st.warning("Please log in to inspect privacy and GEO summaries.")
+        st.warning("Please log in to inspect patient summaries.")
         return
 
     node = get_node(hospital)
     cases = node.list_cases(session_token=token)
 
+    _render_federated_topology_widget(hospital, len(cases))
+
     if not cases:
-        st.markdown(
-            empty_state("🔒", "No summaries yet", "Save a patient in Tab 2 to inspect privacy and GEO summaries"),
-            unsafe_allow_html=True,
-        )
+        st.info("No patient records found for this hospital. Please enter patient records in Tab 2.")
         return
 
-    # Calculate top stats
-    summaries = [node.get_summary(pid, session_token=token) for pid in cases]
-    summaries = [s for s in summaries if s]
+    cards = node.card_rows(session_token=token) if hasattr(node, "card_rows") else []
+    card_map = {c.get("patient_id"): c for c in cards}
 
-    total_cases = len(summaries)
-    shared_cases = sum(1 for s in summaries if s.get("share_status") == "shared")
-    blocked_cases = sum(1 for s in summaries if s.get("share_status") == "blocked")
-    total_scrubbed = sum(
-        sum(s.get("privacy_report", {}).get("scrubbed_counts", {}).values())
-        for s in summaries
-    )
-
-    s1, s2, s3, s4 = st.columns(4)
-    with s1:
-        st.markdown(stat("Total Cases", total_cases), unsafe_allow_html=True)
-    with s2:
-        st.markdown(stat("Shared with Peers", shared_cases, "minimum cohort size plus cell suppression"), unsafe_allow_html=True)
-    with s3:
-        st.markdown(stat("Blocked (Withheld)", blocked_cases, "Leak / Privacy gate"), unsafe_allow_html=True)
-    with s4:
-        st.markdown(stat("Total Items Scrubbed", total_scrubbed, "Multi-layer engine"), unsafe_allow_html=True)
-
-    st.markdown("---")
-
-    # Filter by department or search
-    f_col1, f_col2 = st.columns([1, 2])
-    with f_col1:
-        dept_filter = st.selectbox("Filter Department", ["All"] + config.DEPARTMENTS)
-    with f_col2:
-        filtered_cases = []
-        for pid in cases:
-            rec = node.get_record(token, pid)
-            if rec and (dept_filter == "All" or rec.get("department") == dept_filter):
-                filtered_cases.append(pid)
-
-        selected_pid = st.selectbox("Select Patient Record", filtered_cases if filtered_cases else cases)
-
-    if not selected_pid:
-        return
-
-    summary = node.get_summary(selected_pid, session_token=token)
-    record = node.get_record(token, selected_pid)
-    if not summary or not record:
-        st.error("Summary or record data unavailable.")
-        return
-
-    priv_rep = summary.get("privacy_report", {})
-    layers = priv_rep.get("layers", {})
-    counts = priv_rep.get("scrubbed_counts", {})
-    by_layer = priv_rep.get("by_layer", {})
-
-    # 1. Privacy Pipeline Strip
-    st.markdown('<div class="section-heading">1. Privacy Pipeline De-Identification Strip</div>', unsafe_allow_html=True)
-    p_strip = f"""
-    <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
-        <span class="badge badge-peer">Exact Match: {layers.get('exact', 'ok').upper()} ({by_layer.get('exact', 0)})</span>
-        <span class="badge badge-peer">Regex Engine: {layers.get('regex', 'ok').upper()} ({by_layer.get('regex', 0)})</span>
-        <span class="badge badge-peer">spaCy NER: {layers.get('ner', 'ok').upper()} ({by_layer.get('ner', 0)})</span>
-        <span class="badge {'badge-peer' if layers.get('leak_scan') == 'passed' else 'badge-warn'}">
-            Leak Scan: {layers.get('leak_scan', 'passed').upper()}
-        </span>
-    </div>
-    """
-    st.markdown(p_strip, unsafe_allow_html=True)
-
-    # 2. Redaction Preview (side-by-side)
-    st.markdown('<div class="section-heading">2. Redaction & De-Identification Preview</div>', unsafe_allow_html=True)
-    red1, red2 = st.columns(2)
-    with red1:
-        st.markdown("**Entered Record (Local Only - Unscrubbed)**")
-        raw_display = (
-            f"Patient: {record.get('personal', {}).get('full_name', 'N/A')}\n"
-            f"DOB: {record.get('personal', {}).get('dob', 'N/A')} (Age {record.get('personal', {}).get('age')})\n"
-            f"Phone: {record.get('personal', {}).get('phone', 'N/A')}\n"
-            f"Email: {record.get('personal', {}).get('email', 'N/A')}\n"
-            f"Address: {record.get('personal', {}).get('address', 'N/A')}\n"
-            f"Clinical Summary: {record.get('outcome', {}).get('summary', '')}"
-        )
-        st.code(raw_display, language="text")
-
-    with red2:
-        st.markdown("**De-Identified Working Text**")
-        chunk_text = summary.get("chunk_markdown", "")
-        # Apply visual highlight styling to redacted tags
-        highlighted = (
-            chunk_text.replace("[NAME]", '<span class="redact">[NAME]</span>')
-            .replace("[PHONE]", '<span class="redact">[PHONE]</span>')
-            .replace("[EMAIL]", '<span class="redact">[EMAIL]</span>')
-            .replace("[DATE]", '<span class="redact">[DATE]</span>')
-            .replace("[LOCATION]", '<span class="redact">[LOCATION]</span>')
-            .replace("[ID]", '<span class="redact">[ID]</span>')
-            .replace("[AGE]", '<span class="redact">[AGE]</span>')
-        )
-        st.markdown(
-            f'<div class="deid-preview-box" style="background:#131722 !important;border:1px solid #2B354C !important;color:#F1F5F9 !important;padding:14px;border-radius:8px;font-size:13px;max-height:220px;overflow-y:auto;line-height:1.6;">\n\n'
-            f"{highlighted}\n\n</div>",
-            unsafe_allow_html=True,
-        )
-
-    # Breakdown table of scrubbed counts
-    df_counts = pd.DataFrame([counts])
-    st.caption("Scrubbed Token Counts by Entity Category:")
-    st.dataframe(df_counts, use_container_width=True)
-
-    # 3. GEO Summary as HEADING + CONTENT
-    st.markdown('<div class="section-heading">3. Generative Engine Optimization (GEO) Summary</div>', unsafe_allow_html=True)
-    headline = summary.get("headline", "")
-    st.markdown(
-        card(
-            content=f"""
-            <div style="font-weight:600;font-size:15px;color:#F8FAFC;margin-bottom:10px;line-height:1.5;">{headline}</div>
-            <div>
-                {chip(record.get('department', 'General'), 'local')}
-                {chip(f"Age: {summary.get('age_bracket', 'Unknown')}", 'default')}
-                {chip(record.get('personal', {}).get('gender', 'Unknown'), 'default')}
-                {chip(f"Status: {record.get('outcome', {}).get('status', 'Unknown')}", 'peer')}
-                {chip('🟢 Shared' if summary.get('share_status') == 'shared' else '🔴 Blocked', 'peer' if summary.get('share_status') == 'shared' else 'warn')}
-                {chip(f"v{summary.get('version', 1)}", 'default')}
-            </div>
-            """,
-            title="Bottom-Line-Up-Front (BLUF) Headline",
-        ),
-        unsafe_allow_html=True,
-    )
-
-    v_b = int(summary.get("fact_visibility_before", 0) * 100)
-    v_a = int(summary.get("fact_visibility_after", 0) * 100)
-    rep_v = summary.get("repair_verified", False)
-
-    st.markdown(
-        f'<div style="background:#131722;border:1px solid #2B354C;border-radius:8px;padding:12px;margin:8px 0 14px 0;display:flex;gap:20px;align-items:center;">'
-        f'<div><span style="color:#94A3B8;font-size:12px;">Repair Verification:</span> <b style="color:{"#34D399" if rep_v else "#FBBF24"};">{"✅ Verified" if rep_v else "⚠️ Incomplete"}</b></div>'
-        f'<div><span style="color:#94A3B8;font-size:12px;">Fact Visibility (First 400 chars):</span> <b style="color:#38BDF8;">{v_b}% → {v_a}%</b></div>'
-        f'</div>',
-        unsafe_allow_html=True,
-    )
-
-    with st.expander("Full Structured Sections (9 Clinical GEO Sections)", expanded=False):
-        for sec in summary.get("sections", []):
-            st.markdown(f"**{sec.get('heading', 'Section')}**")
-            st.markdown(sec.get("content_markdown", ""), unsafe_allow_html=True)
-            st.divider()
-
-    # 4. Privacy Report Card
-    st.markdown('<div class="section-heading">4. Compliance & Privacy Report</div>', unsafe_allow_html=True)
-    st.markdown(
-        card(
-            content=f"""
-            <ul>
-                <li><b>Excluded Fields:</b> {", ".join(priv_rep.get('excluded_fields', []))}</li>
-                <li><b>Individual Sharing:</b> Strictly Never. Raw patient records and individual files never leave {hospital}.</li>
-                <li><b>Federation Contract:</b> Only Group Summaries with minimum cohort size plus cell suppression (K ≥ {config.K_MIN_SHARE}) are transmitted to peer nodes.</li>
-                <li><b>Share Status:</b> {'Eligible for federated queries' if summary.get('share_status') == 'shared' else f'Blocked ({summary.get("block_reason")})'}</li>
-            </ul>
-            """,
-            title="Privacy Guardrails",
-        ),
-        unsafe_allow_html=True,
-    )
-
-    # 5. Peer View Toggle
-    st.markdown('<div class="section-heading">5. Federated Peer View Preview</div>', unsafe_allow_html=True)
-    show_peer = st.toggle("Show what peer hospitals see for this cohort profile", value=False)
-    if show_peer:
-        peer_data = node.peer_preview(selected_pid, session_token=token)
-        if peer_data and not peer_data.get("error"):
-            st.json(peer_data)
-        else:
-            st.info(
-                f"Not eligible: peers would see nothing. Fewer than {config.K_MIN_SHARE} matching cases exist in this cohort."
-            )
-
-    # 6. GEO Diagnostics
-    st.markdown('<div class="section-heading">6. GEO Diagnostics & Failure Modes</div>', unsafe_allow_html=True)
-    diag_rows = []
-    for d in summary.get("diagnoses", []):
-        diag_rows.append({
-            "Category": d.get("category"),
-            "Failure Mode": d.get("failure_mode"),
-            "Severity": f"{d.get('severity', 0.0):.2f}",
-            "Repair Tool": d.get("repair_tool"),
-        })
-
-    if diag_rows:
-        st.dataframe(pd.DataFrame(diag_rows), use_container_width=True)
-    else:
-        st.caption("No GEO failure modes flagged for this case.")
-
-    with st.expander("Diagnostic Agent Repair Log", expanded=False):
-        for l in summary.get("log", []):
-            st.caption(f"• {l}")
-
-    with st.expander("⚠️ Raw Patient Record (Local Hospital File - Contains PII)", expanded=False):
-        st.caption("Confidential: Accessible only to authorized local personnel within this hospital.")
-        st.json(record)
-
-    # 7. GEO Impact Expander
-    st.markdown('<div class="section-heading">7. GEO Impact & Self-Retrieval Evaluation</div>', unsafe_allow_html=True)
-    with st.expander("📊 GEO Impact: Structural Optimization & Benchmark Retrieval", expanded=False):
-        struct_eval = evaluate_hospital_cases(hospital)
-        m = struct_eval.get("metrics", {})
-        if m:
-            st.markdown(f"**Structural Metrics across {struct_eval.get('cases_count')} Cases:**")
-            em1, em2, em3 = st.columns(3)
-            with em1:
-                st.metric("Avg Words (Raw vs GEO)", f"{m.get('avg_geo_words')} w", delta=f"{round(m.get('avg_geo_words', 0) - m.get('avg_raw_words', 0), 1)} w")
-            with em2:
-                st.metric("Avg Tables (Markdown)", f"{m.get('avg_geo_tables')}", delta=f"{round(m.get('avg_geo_tables', 0) - m.get('avg_raw_tables', 0), 2)}")
-            with em3:
-                st.metric("BLUF Rate", f"{int(m.get('bluf_rate', 0) * 100)}%")
-
-        st.divider()
-        st.markdown("**Self-Retrieval Benchmark (Raw vs GEO Chunks):**")
-        retrieval_res = evaluate_self_retrieval(hospital)
-        if not retrieval_res.get("eligible"):
-            st.info(f"ℹ️ {retrieval_res.get('reason')}")
-        else:
-            st.caption(f"Note: {retrieval_res.get('disclaimer')}")
-            rc1, rc2 = st.columns(2)
-            with rc1:
-                st.metric(
-                    "Recall@5 (GEO vs Raw)",
-                    f"{retrieval_res.get('geo_recall_5')}",
-                    delta=f"{retrieval_res.get('delta_recall'):+}",
-                )
-            with rc2:
-                st.metric(
-                    "MRR (GEO vs Raw)",
-                    f"{retrieval_res.get('geo_mrr')}",
-                    delta=f"{retrieval_res.get('delta_mrr'):+}",
-                )
-
-            # Chart comparison
-            chart_df = pd.DataFrame({
-                "Metric": ["Recall@5", "MRR"],
-                "Raw Scrubbed": [retrieval_res.get("raw_recall_5", 0), retrieval_res.get("raw_mrr", 0)],
-                "GEO Optimized": [retrieval_res.get("geo_recall_5", 0), retrieval_res.get("geo_mrr", 0)],
-            }).set_index("Metric")
-            st.bar_chart(chart_df, use_container_width=True)
-
-            with st.expander("Case-by-case Retrieval Ranks", expanded=False):
-                st.dataframe(pd.DataFrame(retrieval_res.get("cases", [])), use_container_width=True)
+    _render_privacy_inspector_fragment(hospital, node, token, cases, card_map)

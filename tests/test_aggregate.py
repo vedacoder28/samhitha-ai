@@ -37,8 +37,8 @@ def _make_dummy_card(
 
 
 def test_fewer_than_five_matches_ineligible_for_peers() -> None:
-    """Verify peer summary returns eligible=False with fields suppressed when matches < 5."""
-    # 4 cards (fewer than K_MIN_SHARE = 5)
+    """Verify peer summary returns eligible=False with fields suppressed when matches < K_MIN_SHARE."""
+    # Explicit 4 cards (fewer than default K_MIN_SHARE=5)
     cards = [_make_dummy_card(f"HB-CAR-{i:04d}") for i in range(1, 5)]
     query = ScrubbedQuery(
         diagnosis="Angina",

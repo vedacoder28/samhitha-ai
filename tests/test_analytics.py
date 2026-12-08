@@ -111,6 +111,7 @@ def test_recovery_model_fallback_to_historical_median(
             "status": "Improved",
             "days_to_recovery": days,
             "visit_week": "2026-W11",
+            "admitted_30d": None,
             "share_status": "shared",
             "summary_version": 1,
             "updated_at": "2026-03-15T10:00:00Z",

@@ -234,3 +234,56 @@ def test_pooled_xai_sums_local_and_peer_counts_for_same_drug() -> None:
     combined_msg = " ".join(xai.get("treatment_response", []))
     assert "20" in combined_msg
     assert "hospitals" in combined_msg.lower() or "hospital" in combined_msg.lower()
+
+
+def test_demo_mode_reveals_rate_band_for_small_cohorts(monkeypatch) -> None:
+    """Verify Demo Mode (k=2) reveals rate bands and distinct outcomes for 2-4 case cohorts."""
+    monkeypatch.setattr(config, "DEMO_MODE", True)
+    monkeypatch.setattr(config, "K_MIN_SHARE", 2)
+
+    # Cohort 1: 2 cases, 2 improved -> High >70%
+    cards_high = [
+        {
+            "patient_id": "P1", "department": "Cardiology", "age_bracket": "50-59", "age_mid": 55, "gender": "F",
+            "primary_diagnosis": "Hypertension", "dx_concept": "hypertension", "comorbidities_csv": "",
+            "comorbidity_concepts_csv": "", "egfr_band": "", "status": "Improved", "effective_drugs_csv": "Amlodipine",
+            "days_to_recovery": 10, "treatment_changed": 0, "change_reason": None, "share_status": "shared",
+        },
+        {
+            "patient_id": "P2", "department": "Cardiology", "age_bracket": "50-59", "age_mid": 55, "gender": "F",
+            "primary_diagnosis": "Hypertension", "dx_concept": "hypertension", "comorbidities_csv": "",
+            "comorbidity_concepts_csv": "", "egfr_band": "", "status": "Improved", "effective_drugs_csv": "Amlodipine",
+            "days_to_recovery": 10, "treatment_changed": 0, "change_reason": None, "share_status": "shared",
+        },
+    ]
+
+    # Cohort 2: 2 cases, 1 improved, 1 stable -> Moderate 40-70%
+    cards_mod = [
+        {
+            "patient_id": "P3", "department": "Cardiology", "age_bracket": "50-59", "age_mid": 55, "gender": "F",
+            "primary_diagnosis": "Hypertension", "dx_concept": "hypertension", "comorbidities_csv": "",
+            "comorbidity_concepts_csv": "", "egfr_band": "", "status": "Improved", "effective_drugs_csv": "Amlodipine",
+            "days_to_recovery": 10, "treatment_changed": 0, "change_reason": None, "share_status": "shared",
+        },
+        {
+            "patient_id": "P4", "department": "Cardiology", "age_bracket": "50-59", "age_mid": 55, "gender": "F",
+            "primary_diagnosis": "Hypertension", "dx_concept": "hypertension", "comorbidities_csv": "",
+            "comorbidity_concepts_csv": "", "egfr_band": "", "status": "Stable", "effective_drugs_csv": "Amlodipine",
+            "days_to_recovery": 10, "treatment_changed": 0, "change_reason": None, "share_status": "shared",
+        },
+    ]
+
+    q = ScrubbedQuery(diagnosis="Hypertension", age_mid=55, requester=config.HOSPITALS[1])
+
+    s_high = group_summary(cards_high, q, hospital=config.HOSPITALS[0])
+    assert s_high["eligible"] is True
+    assert s_high["rate_band"] == "High >70%"
+    assert "High >70% improved" in s_high["headline"]
+    assert "recovery time withheld" in s_high["headline"]
+
+    s_mod = group_summary(cards_mod, q, hospital=config.HOSPITALS[0])
+    assert s_mod["eligible"] is True
+    assert s_mod["rate_band"] == "Moderate 40-70%"
+    assert "Moderate 40-70% improved" in s_mod["headline"]
+    assert "recovery time withheld" in s_mod["headline"]
+

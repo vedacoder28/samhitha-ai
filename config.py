@@ -7,9 +7,20 @@ load_dotenv()
 
 # LLM Configuration
 OPENAI_API_KEY: str = os.getenv("OPENAI_API_KEY", "").strip()
+OPENAI_BASE_URL: str = os.getenv("OPENAI_BASE_URL", "").strip()
+GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", os.getenv("GOOGLE_API_KEY", "")).strip()
 FORCE_MOCK: str = os.getenv("FORCE_MOCK", "").strip()
-USE_MOCK_LLM: bool = bool(not OPENAI_API_KEY or FORCE_MOCK == "1")
-LLM_MODEL: str = "gpt-4o-mini"
+LLM_PROVIDER: str = os.getenv(
+    "LLM_PROVIDER",
+    "gemini" if (GEMINI_API_KEY and not OPENAI_API_KEY) else ("openai" if OPENAI_API_KEY else "mock"),
+).strip().lower()
+LLM_MODEL: str = os.getenv(
+    "LLM_MODEL",
+    "gemini-1.5-flash" if LLM_PROVIDER == "gemini" else "gpt-4o-mini",
+).strip()
+USE_MOCK_LLM: bool = bool(
+    FORCE_MOCK == "1" or (not OPENAI_API_KEY and not GEMINI_API_KEY and LLM_PROVIDER != "ollama")
+)
 
 # Hospital Network Configuration
 HOSPITALS: list[str] = [
@@ -42,15 +53,18 @@ HOSPITAL_PREFIX: dict[str, str] = {
 DEPARTMENTS: list[str] = [
     "Cardiology",
     "Nephrology",
-    "Endocrinology",
     "Neurology",
+    "Oncology",
+    "Dermatology",
 ]
 
 DEPT_CODE: dict[str, str] = {
     "Cardiology": "CAR",
     "Nephrology": "NEP",
-    "Endocrinology": "END",
     "Neurology": "NEU",
+    "Oncology": "ONC",
+    "Dermatology": "DER",
+    "Endocrinology": "END",
 }
 
 # Clinical Status & Change Reasons
@@ -85,7 +99,12 @@ COHORT_AGE_W: float = 0.3
 TOP_N_SIM: int = 5
 VOLUME_CAP: int = 10
 MATCH_SIM_THRESHOLD: float = 0.55
-K_MIN_SHARE: int = 5
+DEMO_MODE: bool = os.getenv("DEMO_MODE", "0").lower() in ("1", "true", "yes")
+_env_k = os.getenv("K_MIN_SHARE")
+if DEMO_MODE:
+    K_MIN_SHARE: int = max(2, int(_env_k)) if _env_k is not None else 2
+else:
+    K_MIN_SHARE: int = 5
 TOP_PEERS: int = 2
 CELL_MIN: int = 3
 RATE_NUMERIC_MIN_N: int = 10

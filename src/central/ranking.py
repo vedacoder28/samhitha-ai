@@ -11,6 +11,8 @@ def _cases_to_effective_n(cases: Optional[Union[int, str]]) -> float:
     if cases is None:
         return 0.0
     if isinstance(cases, str):
+        if "2-4" in cases:
+            return 3.0
         if "5-9" in cases:
             return 7.0
         nums = re.findall(r"\d+", cases)
@@ -56,7 +58,7 @@ class PeerScore:
         if outcome is None:
             outcome = summary.get("improved_rate")
 
-        if not eligible or cases is None or sim is None or outcome is None:
+        if not eligible or cases is None or sim is None:
             return cls(
                 hospital=summary.get("hospital", "Unknown"),
                 eligible=False,
@@ -65,25 +67,38 @@ class PeerScore:
                 positive_outcome_rate=None,
                 normalized_case_volume=None,
                 score=None,
-                reason="Insufficient cohort (<5 cases)" if not eligible else "Incomplete cohort data",
+                reason=summary.get("headline") or (f"Insufficient cohort (<{config.K_MIN_SHARE} cases)" if not eligible else "Incomplete cohort data"),
                 group_summary=summary,
             )
 
         effective_n = _cases_to_effective_n(cases)
         vol_norm = min(1.0, effective_n / float(config.VOLUME_CAP))
-        composite_score = round(
-            config.W_SIM * float(sim)
-            + config.W_OUT * float(outcome)
-            + config.W_VOL * vol_norm,
-            4,
-        )
+        if outcome is not None:
+            outcome_val = float(outcome)
+            composite_score = round(
+                config.W_SIM * float(sim)
+                + config.W_OUT * outcome_val
+                + config.W_VOL * vol_norm,
+                4,
+            )
+            pos_outcome = round(outcome_val, 4)
+        else:
+            # When outcomes are withheld for small cohorts (n < 5 in DEMO_MODE),
+            # rank primarily on cohort similarity and normalized volume
+            composite_score = round(
+                config.W_SIM * float(sim)
+                + config.W_OUT * 0.5
+                + config.W_VOL * vol_norm,
+                4,
+            )
+            pos_outcome = None
 
         return cls(
             hospital=summary.get("hospital", "Unknown"),
             eligible=True,
             matching_cases=cases,
             cohort_similarity=round(float(sim), 4),
-            positive_outcome_rate=round(float(outcome), 4),
+            positive_outcome_rate=pos_outcome,
             normalized_case_volume=round(vol_norm, 4),
             score=composite_score,
             reason="Eligible cohort",

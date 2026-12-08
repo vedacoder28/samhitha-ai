@@ -9,7 +9,7 @@ from sklearn.model_selection import KFold, cross_val_score
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 import config
-from src.node.analytics.features import card_to_features
+from src.node.analytics.features import FEATURE_NAMES, card_to_features
 from src.node.db import get_hospital_dir, query_cards
 from src.node.schemas import ScrubbedQuery
 from src.node.similarity import relevance_gate
@@ -66,11 +66,15 @@ def train_recovery(
     pipeline.fit(X_mat, y_vec)
     joblib.dump(pipeline, model_file)
 
+    reg = pipeline.named_steps["reg"]
+    r_coeffs = dict(zip(FEATURE_NAMES, [round(float(c), 4) for c in reg.coef_]))
+
     report = {
         "status": "trained",
         "n": n_total,
         "cv_mae": round(cv_mae, 1),
         "trained_at": datetime.now(timezone.utc).isoformat(),
+        "coefficients": r_coeffs,
     }
     with open(report_file, "w", encoding="utf-8") as f:
         json.dump(report, f, indent=2)

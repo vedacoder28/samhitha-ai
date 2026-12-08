@@ -223,5 +223,6 @@ def evaluate_self_retrieval(hospital: str) -> dict[str, Any]:
         "delta_recall": round(avg_geo_r - avg_raw_r, 3),
         "raw_mrr": avg_raw_r,
         "geo_mrr": avg_geo_r,
+        "delta_mrr": round(avg_geo_r - avg_raw_r, 3),
         "cases": case_results,
     }

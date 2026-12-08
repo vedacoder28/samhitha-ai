@@ -224,6 +224,8 @@ def upsert_card(hospital: str, card: dict[str, Any]) -> None:
         raise ValueError("upsert_card requires 'status' key in card dict")
     if "visit_week" not in card or not card["visit_week"]:
         raise ValueError("upsert_card requires 'visit_week' key in card dict")
+    if "admitted_30d" not in card:
+        raise ValueError("upsert_card requires 'admitted_30d' key in card dict (None allowed for unknown)")
 
     init_db(hospital)
     conn = get_connection(hospital)
@@ -269,7 +271,7 @@ def upsert_card(hospital: str, card: dict[str, Any]) -> None:
                     card.get("effective_drugs_csv", ""),
                     card.get("contraindicated_drugs_csv", ""),
                     card.get("days_to_recovery"),
-                    card.get("admitted_30d", 0),
+                    card.get("admitted_30d"),
                     card.get("treatment_changed", 0),
                     card.get("change_reason"),
                     card["visit_week"],
