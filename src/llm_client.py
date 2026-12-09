@@ -145,12 +145,13 @@ class LLMClient:
             return ""
         self.last_error = ""
         try:
+            import time
             import requests
 
-            url = (
-                f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:generateContent"
-                f"?key={self.api_key}"
-            )
+            models_to_try = [self.model]
+            if self.model != "gemini-3.5-flash-lite":
+                models_to_try.append("gemini-3.5-flash-lite")
+
             payload: dict[str, Any] = {
                 "contents": [
                     {
@@ -169,15 +170,19 @@ class LLMClient:
                 }
 
             headers = {"Content-Type": "application/json"}
-            resp = requests.post(url, headers=headers, json=payload, timeout=60)
-            if resp.status_code == 200:
-                data = resp.json()
-                candidates = data.get("candidates", [])
-                if candidates:
-                    parts = candidates[0].get("content", {}).get("parts", [])
-                    if parts:
-                        return parts[0].get("text", "").strip()
-            else:
+            for idx, m_name in enumerate(models_to_try):
+                url = (
+                    f"https://generativelanguage.googleapis.com/v1beta/models/{m_name}:generateContent"
+                    f"?key={self.api_key}"
+                )
+                resp = requests.post(url, headers=headers, json=payload, timeout=60)
+                if resp.status_code == 200:
+                    data = resp.json()
+                    candidates = data.get("candidates", [])
+                    if candidates:
+                        parts = candidates[0].get("content", {}).get("parts", [])
+                        if parts:
+                            return parts[0].get("text", "").strip()
                 msg = resp.text[:200]
                 try:
                     err_obj = resp.json().get("error", {})
@@ -187,10 +192,14 @@ class LLMClient:
                     pass
                 self.last_error = f"HTTP {resp.status_code}: {msg}"
                 logger.warning(
-                    "Gemini API returned status %d: %s",
+                    "Gemini API (%s) returned status %d: %s",
+                    m_name,
                     resp.status_code,
                     msg,
                 )
+                if resp.status_code in (404, 429, 503) and idx < len(models_to_try) - 1:
+                    time.sleep(1.0)
+                    continue
                 return ""
         except Exception as exc:
             self.last_error = str(exc)

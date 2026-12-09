@@ -16,7 +16,7 @@ LLM_PROVIDER: str = os.getenv(
 ).strip().lower()
 LLM_MODEL: str = os.getenv(
     "LLM_MODEL",
-    "gemini-3.8-flash" if LLM_PROVIDER == "gemini" else "gpt-4o-mini",
+    "gemini-3.5-flash-lite" if LLM_PROVIDER == "gemini" else "gpt-4o-mini",
 ).strip()
 USE_MOCK_LLM: bool = bool(
     FORCE_MOCK == "1" or (not OPENAI_API_KEY and not GEMINI_API_KEY and LLM_PROVIDER != "ollama")
