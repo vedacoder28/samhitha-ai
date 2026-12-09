@@ -1,0 +1,20 @@
+\chapter{Problem Statement and Objectives}
+
+\section{Problem Statement}
+
+Multi-hospital clinical collaboration is constrained by a fundamental conflict: clinicians require real-time, evidence-backed insights across diverse patient populations---including similar cohort outcomes, effective drug regimens, contraindication warnings, and diagnostic literature---yet institutional privacy constraints strictly forbid sharing raw patient records or Protected Health Information (PHI) across hospital boundaries. Existing centralized clinical analytics platforms violate node data sovereignty and expose sensitive patient attributes, while isolated single-hospital Electronic Health Records suffer from limited sample sizes, unstructured clinical text that degrades retrieval accuracy, and a lack of integrated predictive modeling, diagnostic imaging explainability, and outbreak surveillance.
+
+Therefore, there is a critical need for a \textbf{federated, privacy-preserving Clinical Decision Support System} in which every hospital retains complete local custody of raw records, enforces deterministic fail-closed de-identification and differential disclosure controls, optimizes clinical summaries via Generative Engine Optimization (GEO), authenticates inter-hospital consultation using cryptographic signatures, and integrates predictive analytics, explainable CT/MRI screening, and digital prescription workflows into a deployable web platform.
+
+\section{Objectives}
+
+To solve the problem identified above, the project defines the following six engineering objectives:
+
+\begin{enumerate}[leftmargin=*, itemsep=5pt]
+    \item \textbf{Design an Isolated Federated Hospital Node Architecture:} Implement independent per-hospital SQLite databases, filesystem storage, Scrypt credential authentication, and Ed25519 asymmetric keypairs so that zero raw patient records ever cross into the central orchestration layer.
+    \item \textbf{Develop a Fail-Closed Multi-Layer Privacy \& GEO Pipeline:} Build sequential PII scrubbing (exact match stripping, dosage-safe regexes, spaCy NER with fail-closed enforcement, and age decade bracketing) coupled with Bottom-Line-Up-Front (BLUF) Markdown structuring and post-generation leak detection.
+    \item \textbf{Implement Privacy-Gated Federated Ranking \& Literature Grounding:} Construct a signed query protocol enforcing replay protection (60~s), hourly rate limits (30/hr), cohort $k$-anonymity ($k \ge 5$, or $k=2$ in Demo Mode), small-cell suppression ($<3$), Wilson LCB outcome scoring, and live PubMed + NIH MedQuAD retrieval.
+    \item \textbf{Build Local Predictive Analytics \& Epidemic Surveillance:} Train per-hospital Logistic Regression (30-day readmission risk) and Ridge Regression (recovery duration) models alongside a 2-$\sigma$ moving-baseline weekly outbreak alert detector.
+    \item \textbf{Integrate Explainable Medical Imaging AI \& Digital Rx Workflows:} Provide an offline pure-NumPy/SciPy CT/MRI classifier (4 brain scan classes) with Grad-CAM heatmap overlays and an A4 printable Hospital Prescription builder with patient contraindication safety alerts.
+    \item \textbf{Containerize and Deploy in Real Time:} Package the complete system with Docker and automated seeding (350+ clinical records per hospital) and deploy it live over HTTPS on Railway cloud infrastructure, verified by comprehensive automated unit, security, and AST boundary tests.
+\end{enumerate}

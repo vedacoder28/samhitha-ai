@@ -1,0 +1,82 @@
+\chapter{Requirements Specification}
+
+\section{Functional and Non-Functional Requirements}
+
+\subsection{Functional Requirements}
+
+The SAMHITA-AI system shall fulfill the following core functional requirements:
+
+\begin{itemize}[leftmargin=*, itemsep=4pt]
+    \item \textbf{FR-1 (Hospital Authentication \& Session Control):} The system shall authenticate clinicians against hospital-specific Scrypt password hashes, enforce a 5-attempt / 15-minute lockout policy, and manage expiring SQLite session tokens (30-minute idle timeout).
+    \item \textbf{FR-2 (Patient Record Ingestion \& OCR Extraction):} The system shall accept structured patient entry forms, PDF documents, and scanned medical report images (via PyPDF and Tesseract OCR), normalizing diagnoses against a curated 193-concept clinical vocabulary across 51+ core conditions.
+    \item \textbf{FR-3 (Multi-Layer Privacy Scrubbing \& BLUF Formatting):} The system shall strip direct PHI identifiers (names, phone numbers, emails, registration IDs, dates of birth, exact ages) and transform records into Bottom-Line-Up-Front (BLUF) Markdown summaries indexed locally in ChromaDB.
+    \item \textbf{FR-4 (Federated Clinical Consultation Chat):} The system shall route clinical queries through an input sanitizer and intent classifier, dispatch Ed25519-signed \texttt{ScrubbedQuery} payloads to peer hospital nodes, rank eligible peers, and display a 3-panel Evidence Board (Local Cohort, Peer Hospitals, PubMed/MedQuAD).
+    \item \textbf{FR-5 (Differential Disclosure Enforcement):} Each hospital node shall withhold cohort statistics when matching cases fall below $k_{\min}$ (5 standard, 2 Demo Mode), suppress counts $<3$ as ``\texttt{<3}'', and band outcome percentages when $n < 10$.
+    \item \textbf{FR-6 (Predictive Analytics \& Outbreak Surveillance):} Each hospital node shall train local Logistic Regression (30-day readmission risk) and Ridge Regression (recovery days) models and flag weekly disease incidence spikes exceeding $\mu + 2\sigma$ ($\ge 3$ cases).
+    \item \textbf{FR-7 (Explainable Medical Imaging AI):} The system shall preprocess uploaded CT/MRI scans (scrubbing EXIF metadata), classify across four diagnostic classes (Acute Ischemic Infarction, Intracranial Hemorrhage, Neoplasm/Lesion, Normal), generate Jet-colormap Grad-CAM overlays, and list drug contraindications.
+    \item \textbf{FR-8 (Digital Prescription \& Printable A4 Rx):} Physicians shall compose structured prescriptions with \texttt{1 - 0 - 1} dosage schedules, food timing, duration, and cross-checked patient contraindication alerts, exportable as an A4 print layout.
+\end{itemize}
+
+\subsection{Non-Functional Requirements}
+
+\begin{itemize}[leftmargin=*, itemsep=4pt]
+    \item \textbf{NFR-1 (Strict Zero-PHI Architectural Isolation):} Central orchestration and UI modules shall never import node internal storage helpers directly; cross-boundary rules shall be verified via AST static analysis tests.
+    \item \textbf{NFR-2 (Fail-Closed Security):} If spaCy NER fails to load or post-scrub leak detection flags residual PII, record sharing shall automatically fail closed to \texttt{blocked}.
+    \item \textbf{NFR-3 (Cryptographic Integrity \& Replay Defense):} All peer queries shall require valid Ed25519 signatures within a 60-second timestamp window and unique nonces, bounded to 30 requests per peer per hour.
+    \item \textbf{NFR-4 (Latency \& Caching):} Sidebar diagnostics, hospital stats, PubMed lookups (7-day TTL), and ONNX embedding functions shall utilize multi-tier caching so tab navigation responds smoothly under multi-user loads.
+    \item \textbf{NFR-5 (Portability \& Real-Time Deployment):} The application shall build reproducibly inside Docker (\texttt{python:3.13-slim}) with pre-seeded synthetic cohorts and adapt dynamically to cloud-injected \texttt{\$PORT} environments.
+\end{itemize}
+
+\section{Hardware and Software Requirements}
+
+\subsection{Hardware Requirements}
+
+\begin{table}[h!]
+    \centering
+    \caption{Hardware Requirements}
+    \label{tab:hardware_req}
+    \begin{tabular}{|p{2.6cm}|p{4.8cm}|p{7.2cm}|}
+        \hline
+        \textbf{Component} & \textbf{Minimum Specification} & \textbf{Purpose} \\
+        \hline
+        Processor & Dual-Core ARM64 / x86\_64 CPU & Running Streamlit server, ONNX MiniLM embeddings, and scikit-learn models \\
+        \hline
+        Memory (RAM) & 4 GB (8 GB Recommended) & ChromaDB HNSW vector index, spaCy NLP model, and Docker runtime \\
+        \hline
+        Storage & 5 GB Free Disk Space & Container layers, SQLite node databases, MedQuAD index, and logs \\
+        \hline
+        Network & Broadband Internet Connection & Live NCBI PubMed API, MedQuAD download, and Railway cloud deployment \\
+        \hline
+    \end{tabular}
+\end{table}
+
+\subsection{Software Requirements}
+
+\begin{table}[h!]
+    \centering
+    \caption{Software Requirements}
+    \label{tab:software_req}
+    \begin{tabular}{|p{3.6cm}|p{3.8cm}|p{7.2cm}|}
+        \hline
+        \textbf{Software / Library} & \textbf{Version / Spec} & \textbf{Usage} \\
+        \hline
+        Python & 3.13 & Primary backend and ML application runtime \\
+        \hline
+        Streamlit \& Altair & \texttt{streamlit>=1.36}, \texttt{altair>=5.0} & Interactive 6-tab clinical web UI and analytics charts \\
+        \hline
+        ChromaDB & \texttt{chromadb>=0.5,<1.0} & Persistent 384-d semantic vector vault \& MedQuAD store \\
+        \hline
+        spaCy (\texttt{en\_core\_web\_sm}) & \texttt{spacy>=3.7,<4.0} & Named Entity Recognition for clinical PHI de-identification \\
+        \hline
+        scikit-learn, NumPy, SciPy & \texttt{sklearn>=1.4}, \texttt{scipy>=1.11} & Readmission LogisticRegression, Recovery Ridge, Grad-CAM imaging \\
+        \hline
+        Cryptography & \texttt{cryptography>=42} & Ed25519 asymmetric query signing and signature verification \\
+        \hline
+        SQLite3 & Built-in & Isolated per-hospital clinical cards, auth, sessions, audit logs \\
+        \hline
+        PyPDF, Pillow, Tesseract OCR & \texttt{pypdf>=4.0}, \texttt{pytesseract>=0.3.10} & Extraction of vitals/labs from uploaded PDFs and scan images \\
+        \hline
+        Docker \& Railway & Docker 29.x / Cloud HTTPS & Real-time container packaging and 24/7 cloud hosting \\
+        \hline
+    \end{tabular}
+\end{table}

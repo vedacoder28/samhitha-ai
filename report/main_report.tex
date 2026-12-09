@@ -1,0 +1,114 @@
+% Main LaTeX file for SAMHITA-AI Mini-Project Report (SIT Tumakuru 2026-27 Format)
+
+\documentclass[12pt,a4paper,twoside]{report}
+\usepackage{graphicx}
+\graphicspath{{./}{./figures/}}
+\usepackage{amsmath}
+\usepackage{amsfonts}
+\usepackage{color}
+\usepackage{amssymb}
+\usepackage{chngcntr}
+\usepackage{cite}
+\usepackage{fancyhdr}
+\usepackage[export]{adjustbox}
+\usepackage[compact]{titlesec}
+\usepackage{tabularx}
+\usepackage{layout}
+\usepackage{enumerate}
+\usepackage{enumitem}
+\usepackage{mathtools}
+\usepackage[toc,page]{appendix}
+\usepackage[normalem]{ulem}
+\usepackage{booktabs}
+\usepackage{rotating}
+\usepackage{longtable}
+\usepackage{caption}
+\usepackage{pdflscape}
+\usepackage[english]{babel}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage{hyperref}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=black,
+    citecolor=black,
+    urlcolor=black
+}
+
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    breaklines=true,
+    breakatwhitespace=true,
+    frame=single,
+    numbers=left,
+    numberstyle=\tiny,
+    xleftmargin=0.5cm,
+    framexleftmargin=0.5cm,
+    linewidth=\textwidth,
+    tabsize=2,
+    captionpos=b,
+    showstringspaces=false
+}
+
+\setlength{\voffset}{-0.75in}
+\setlength{\headsep}{25pt}
+\setlength{\parindent}{0cm}
+
+\titlespacing{\section}{0pt}{10pt}{4pt}
+\titlespacing{\subsection}{0pt}{8pt}{3pt}
+\counterwithin{figure}{chapter}
+\numberwithin{equation}{chapter}
+\renewcommand{\baselinestretch}{1.2}
+\renewcommand{\thetable}{\thechapter.\arabic{table}}
+\renewcommand{\footrulewidth}{0.4pt}
+\textheight 245mm \textwidth 160mm \topmargin 15mm \setlength{\oddsidemargin}{.1in}
+\evensidemargin .1in
+\titleformat{\chapter}[display]
+{\normalfont\huge\bfseries}{\chaptertitlename\ \thechapter}{0pt}{\Huge}
+\titlespacing*{\chapter}{0pt}{0pt}{12pt}
+\pagestyle{fancy}
+\cfoot{}
+\lhead{{\footnotesize SAMHITA-AI: Federated Privacy-Preserving Clinical Decision Support}}
+\lfoot{Dept. of CSE (AI\&ML), S.I.T., Tumakuru-03}
+\rfoot{\thepage}
+\rhead{2026-27}
+\linespread{1.5}
+\let\cleardoublepage\clearpage
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+
+\begin{document}
+\addtocontents{toc}{\protect\thispagestyle{empty}}
+
+\input{cover_page.tex}
+\input{certificate.tex}
+\input{acknowledgement.tex}
+\input{CourseOutcomes.tex}
+
+\pagenumbering{roman}
+\input{abstract.tex}
+\tableofcontents
+\thispagestyle{empty}
+\listoffigures
+\addcontentsline{toc}{chapter}{\numberline{}List of Figures}
+
+\listoftables
+\addcontentsline{toc}{chapter}{\numberline{}List of Tables}
+
+\cleardoublepage
+
+\pagenumbering{arabic}
+\setcounter{page}{1}
+\input{introduction.tex}
+\input{literature_review.tex}
+\input{ProblemStatement.tex}
+\input{Requirements.tex}
+\input{SystemDesign.tex}
+\input{Implementation.tex}
+\input{results.tex}
+\input{conclusion.tex}
+\input{bibliography.tex}
+\input{Appendix.tex}
+
+\end{document}

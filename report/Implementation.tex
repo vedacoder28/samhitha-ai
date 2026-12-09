@@ -1,0 +1,86 @@
+\chapter{Implementation}
+
+This chapter presents the clinical datasets, machine learning models and hyperparameters, software libraries, cloud deployment architecture, and core project algorithms implemented in SAMHITA-AI.
+
+\section{Datasets and Knowledge Sources}
+
+SAMHITA-AI integrates multi-institutional clinical cohorts with authoritative open medical corpora:
+
+\begin{itemize}[leftmargin=*, itemsep=4pt]
+    \item \textbf{Federated Clinical Dataset (1,051 Seeded Records):} Generated deterministically using guideline-informed clinical profiles across three hospitals---\textbf{Siddaganga Multispeciality Hospital} (351 records), \textbf{MS Ramaiah Hospital} (350 records), and \textbf{BGS Multispeciality Hospital} (350 records). Records span five clinical departments (\textit{Cardiology, Dermatology, Nephrology, Neurology, Oncology}), 50 primary diseases (plus baseline cohorts), structured laboratory vitals (BP, serum creatinine, eGFR, blood glucose), longitudinal treatment timelines, drug effectiveness/contraindications, and a planted Scabies incidence spike in Weeks 51--52 at BGS Hospital to test 2-$\sigma$ epidemic surveillance.
+    \item \textbf{Clinical Concept Taxonomy (\texttt{src/node/dx\_vocab.py}):} A curated dictionary mapping 193 clinical synonyms, ICD/SNOMED concept IDs, comorbidities, and ambiguity triggers across 51+ medical conditions.
+    \item \textbf{NIH MedQuAD Corpus (\texttt{abachaa/MedQuAD}):} Consumer-health clinical question-answering XML repository comprising 16,407 validated QA pairs from NIH/NLM institutes, deduplicated by content-derived \texttt{medquad\_id} hashes and embedded in ChromaDB (\url{https://github.com/abachaa/MedQuAD}).
+    \item \textbf{NCBI PubMed Entrez E-Utilities:} Real-time literature retrieval API with 7-day SQLite/filesystem response caching, rate throttling, and relevance gating (\url{https://eutils.ncbi.nlm.nih.gov/entrez/eutils/}).
+\end{itemize}
+
+\section{Models, Libraries, and Hyperparameters}
+
+\begin{table}[h!]
+\centering
+\caption{Model Hyperparameters and Threshold Configuration (\texttt{config.py})}
+\label{tab:hyperparams}
+\begin{tabular}{|p{4.2cm}|p{3.8cm}|p{6.5cm}|}
+\hline
+\textbf{Component / Parameter} & \textbf{Configured Value} & \textbf{Engineering Purpose} \\ \hline
+Vector Embeddings & \texttt{all-MiniLM-L6-v2} (384-d) & Dense semantic cosine search in ChromaDB (Hash fallback) \\ \hline
+Privacy $k$-Anonymity Gate & $k_{\min} = 5$ ($2$ in Demo) & Blocks peer cohort statistics below minimum cohort size \\ \hline
+Suppression / Banding & Cell $<3$, Band $n < 10$ & Prevents re-identification and small-sample rate inflation \\ \hline
+Composite Peer Weights & $0.45 / 0.40 / 0.15$ & Similarity ($0.45$), Wilson LCB Outcome ($0.40$), Volume ($0.15$) \\ \hline
+30-Day Readmission Model & Logistic Regression & Standardized 14-feature pipeline, 5-fold Stratified CV, AUC $\ge 0.60$ \\ \hline
+Recovery Days Model & \texttt{Ridge Regression} & Regularized 14-feature regressor predicting inpatient recovery days \\ \hline
+Outbreak Alert Gate & $\mu + 2.0\sigma$, $n \ge 3$ & Weekly syndrome spike alert over an 8-week lookback window \\ \hline
+CT/MRI Imaging AI & Pure NumPy/SciPy & 4-class brain scan classification + Gaussian Grad-CAM overlay \\ \hline
+\end{tabular}
+\end{table}
+
+\section{Core Project Algorithms}
+
+\begin{algorithm}[htbp]
+\caption{Fail-Closed Multi-Layer Privacy Scrubbing and GEO Optimization}
+\label{alg:privacy_geo}
+\begin{algorithmic}[1]
+\Require Raw clinical record $R$, spaCy NER model $M_{NER}$, patient metadata $P$
+\Ensure De-identified BLUF Markdown $C_{BLUF}$, \texttt{share\_status} $\in \{\text{shared}, \text{blocked}\}$
+\If{$M_{NER}$ is unavailable \textbf{and} \texttt{REQUIRE\_NER} = True}
+    \State \Return $C_{BLUF} \gets \emptyset$, \texttt{share\_status} $\gets$ \texttt{blocked} \Comment{Fail-closed guarantee}
+\EndIf
+\State Scrub exact identifiers (full name, emergency contact, phone, email, address) from $R$
+\State Apply dosage-safe regular expressions to redact dates, IDs, and phone patterns while preserving drug dosages (e.g., \texttt{mg}, \texttt{mcg}, \texttt{mmHg})
+\State Run $M_{NER}$ token pass with protected clinical term whitelist to mask residual \texttt{PERSON}, \texttt{GPE}, \texttt{ORG}, and \texttt{DATE} spans
+\State Generalize exact age to decade bracket (e.g., $62 \rightarrow \text{``60--69''}$) and eGFR to CKD stage
+\State Format scrubbed record into BLUF lead + clinical vitals/timeline Markdown tables + section provenance tags
+\State Scan $C_{BLUF}$ via \texttt{leak\_detector} for residual PII or exact ages
+\If{any leak detected}
+    \State \texttt{share\_status} $\gets$ \texttt{blocked}
+\Else
+    \State \texttt{share\_status} $\gets$ \texttt{shared}
+\EndIf
+\end{algorithmic}
+\end{algorithm}
+
+\begin{algorithm}[htbp]
+\caption{Privacy-Preserving Federated Peer Consultation and Ranking}
+\label{alg:fed_rank}
+\begin{algorithmic}[1]
+\Require Clinician query $Q$, local hospital $H_0$, peer set $\{H_1, H_2\}$, threshold $k_{\min}$
+\Ensure Ranked top-2 eligible peer summaries + grounded response
+\State Extract normalized profile $\pi = (\text{dx\_concept}, \text{age\_mid}, \text{gender}, \text{comorbidities})$ from $Q$
+\State Construct \texttt{ScrubbedQuery} $q_{safe}$ (Zero-PHI) and sign $(q_{safe}, t, \text{nonce})$ using Ed25519 private key of $H_0$
+\For{each peer hospital $H_j \in \{H_1, H_2\}$}
+    \State Verify Ed25519 signature, replay window ($|t_{now} - t| \le 60\text{s}$), nonce uniqueness, and hourly quota ($\le 30$)
+    \State Match local shared cases using disease gate ($\text{dx\_concept}$ equality) + $0.7 \cdot \text{Jaccard} + 0.3 \cdot \text{AgeProx}$
+    \If{matching cohort count $N_j < k_{\min}$}
+        \State Return \texttt{GroupSummary(eligible=False)} with zero disclosed clinical figures
+    \Else
+        \State Apply small-cell suppression ($<3 \rightarrow \text{``<3''}$) and Wilson score LCB on positive outcome rate
+        \State Compute normalized volume $V_j = \min(1.0, N_j / 10)$
+        \State Compute composite rank score $S_j = 0.45 \cdot \overline{\text{Sim}}_j + 0.40 \cdot \text{LCB}_j + 0.15 \cdot V_j$
+    \EndIf
+\EndFor
+\State Select top $2$ eligible peers sorted by descending $S_j$ and merge with Local Cohort, PubMed, and MedQuAD evidence
+\end{algorithmic}
+\end{algorithm}
+
+\section{Containerization and Real-Time Cloud Deployment}
+
+To guarantee deterministic runtime behavior across development laptops and cloud servers, SAMHITA-AI is packaged using a multi-stage \texttt{python:3.13-slim} Docker image (\texttt{Dockerfile}) with \texttt{build-essential}, \texttt{tesseract-ocr}, \texttt{en\_core\_web\_sm}, and pre-seeded node databases (\texttt{/app/seed\_data}) generated during build time so container startup finishes in under two seconds. At runtime, \texttt{docker-entrypoint.sh} binds dynamically to cloud-injected \texttt{\$PORT} environments, maps \texttt{SEED\_NODE\_CODE} across all three hospital credentials, and serves the live HTTPS production portal at \url{https://samhita-ai.up.railway.app}.

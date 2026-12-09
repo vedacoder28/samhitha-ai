@@ -1,0 +1,54 @@
+\chapter{System Design \& Methodology}
+
+This chapter details the multi-layered architecture, high-level and low-level module separation, agile engineering methodology, and privacy-preserving data flow diagrams of SAMHITA-AI.
+
+\section{System Architecture}
+
+SAMHITA-AI adopts a \textbf{Decentralized Federated Node Topology} paired with a stateless \textbf{Zero-PHI Central Orchestrator}. As shown in Figure~\ref{fig:arch_diagram}, the system strictly prohibits any cross-node database reads or central storage of raw clinical notes. Each of the three collaborating hospitals---Siddaganga Multispeciality Hospital (SMH), MS Ramaiah Hospital (MSR), and BGS Multispeciality Hospital (BGS)---operates as an isolated trust boundary owning its local SQLite database, encrypted/permissioned patient files, ChromaDB vector vault, Scrypt authentication table, Ed25519 identity keypair, and local machine learning weights.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{arch_diagram.png}
+    \caption{SAMHITA-AI Layered Federated System Architecture}
+    \label{fig:arch_diagram}
+\end{figure}
+
+\subsection{High Level Design}
+
+At the highest level, SAMHITA-AI separates responsibilities into four horizontal planes:
+\begin{enumerate}[leftmargin=*, itemsep=3pt]
+    \item \textbf{Presentation Plane (\texttt{src/ui}, \texttt{app.py}):} A responsive Streamlit workspace exposing an always-visible vertical navigation rail across six functional workspaces: Clinical Consultation Chat, Patient Data Entry, Privacy \& GEO Summaries, Hospital Analytics, Medical Imaging AI, and Printable Hospital Rx.
+    \item \textbf{Central Orchestration \& Public Grounding (\texttt{src/central}):} Sanitizes user prompts, extracts normalized clinical profiles (diagnosis concept, age bracket, gender, comorbidities), broadcasts signed \texttt{ScrubbedQuery} objects to peer nodes, computes composite peer rankings, retrieves public literature from NCBI PubMed and NIH MedQuAD, and synthesizes citation-tagged clinical answers.
+    \item \textbf{Privacy, GEO \& Imaging Layer (\texttt{src/privacy}, \texttt{src/geo}, \texttt{src/imaging}):} Runs inside each hospital boundary during patient submission to strip PHI, construct BLUF summaries, enforce leak checks, and perform offline CT/MRI classification with Grad-CAM saliency maps.
+    \item \textbf{Federated Hospital Node Plane (\texttt{src/node}):} Enforces session validation, Ed25519 signature verification, replay-nonce deduplication, hourly query budgets, differential disclosure gates, local model inference, and immutable audit logging.
+\end{enumerate}
+
+\subsection{Low Level Design}
+
+Each hospital node exposes a strict programmatic contract via the \texttt{HospitalNode} class (\texttt{src/node/node.py}):
+\begin{itemize}[leftmargin=*, itemsep=2pt]
+    \item \textbf{Local Authority Paths:} The methods \texttt{local\_cohort()}, \texttt{save\_patient()}, \texttt{retrain()}, and \texttt{delete\_patient()} require an active session token issued upon Scrypt verification (\texttt{src/node/auth.py}).
+    \item \textbf{Peer Consultation Path:} \texttt{handle\_query()} rejects self-queries, validates Ed25519 signatures against \texttt{federation\_registry.json} (\texttt{src/node/crypto.py}), enforces $|t_{now} - ts| \le 60$~s and one-time nonce insertion in SQLite, caps hourly queries ($\le 30$), and returns only a validated \texttt{GroupSummary} dictionary (\texttt{src/node/schemas.py}).
+\end{itemize}
+
+\section{Methodology}
+
+The project was developed using an \textbf{Iterative Agile Methodology with Regression-Driven Hardening}. Rather than treating privacy and security as post-hoc wrappers, each engineering sprint integrated unit tests, boundary violation AST scans, and security regression tests:
+\begin{itemize}[leftmargin=*, itemsep=2pt]
+    \item \textbf{Phase 1 (Core Federation \& Auth):} Built isolated SQLite schemas, Scrypt hashing, Ed25519 signing, and replay protection.
+    \item \textbf{Phase 2 (Privacy \& GEO Structuring):} Built multi-layer PII scrubbing, spaCy NER fail-closed checks, BLUF templates, and post-scrub leak verification.
+    \item \textbf{Phase 3 (Clinical Chat \& Knowledge Grounding):} Implemented deterministic routing, PubMed 7-day caching, NIH MedQuAD vector indexing, and citation-enforced synthesis.
+    \item \textbf{Phase 4 (Analytics, Imaging AI \& Prescriptions):} Added Logistic/Ridge predictive models, 2-$\sigma$ outbreak detection, pure-NumPy/SciPy CT/MRI classifier + Grad-CAM, and A4 Hospital Rx printing.
+    \item \textbf{Phase 5 (Containerization \& Live Cloud Deployment):} Packaged dependencies in Docker with pre-seeded 350+ records per node and deployed live on Railway HTTPS.
+\end{itemize}
+
+\section{Data Flow Diagrams}
+
+Figure~\ref{fig:dfd_pipeline} illustrates the two primary runtime pipelines: \textbf{Flow A} (local patient ingestion, scrubbing, BLUF structuring, and local model retraining) and \textbf{Flow B} (real-time federated consultation, Ed25519 verification, differential disclosure gating, and 3-panel evidence rendering).
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{dfd_pipeline.png}
+    \caption{Ingestion Privacy Pipeline (Flow A) and Federated Consultation Data Flow (Flow B)}
+    \label{fig:dfd_pipeline}
+\end{figure}

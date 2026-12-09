@@ -1,0 +1,61 @@
+\chapter{Results}
+
+This chapter presents working screenshots from the live cloud deployment, quantitative evaluation of the GEO structuring pipeline and per-hospital machine learning models across all 1,051 records, and automated software verification results.
+
+\section{Working Screenshots}
+
+Figure~\ref{fig:ui_login} shows the cryptographically authenticated Hospital Node Login portal served live from Railway HTTPS (\url{https://samhita-ai.up.railway.app}). Clinicians select their hospital node and authenticate against Scrypt credentials configured via environment secrets.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.92\textwidth]{ui_login.png}
+    \caption{SAMHITA-AI Live Hospital Node Login Portal on Railway Cloud}
+    \label{fig:ui_login}
+\end{figure}
+
+Figure~\ref{fig:ui_board} illustrates Tab 1 (Clinical Consultation Chat) rendering the three-column Federated Evidence Board: \textbf{Your Hospital} (local matched cohort with de-identified case IDs), \textbf{Collaborating Hospitals} (Ed25519-queried peers displaying differential disclosure gates---e.g., BGS suppressed below $k_{\min}$ with zero leaked numbers, MS Ramaiah ranked \#1), and \textbf{Public Literature} (live PubMed PMIDs alongside MedQuAD FAQs).
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.95\textwidth]{ui_board.png}
+    \caption{Three-Panel Federated Clinical Consultation Evidence Board}
+    \label{fig:ui_board}
+\end{figure}
+
+\section{Performance Visualization}
+
+Figure~\ref{fig:eval_charts} visualizes both structural GEO optimization gains across the three hospital nodes and 5-fold cross-validation metrics achieved by the per-node 30-day readmission risk classifiers and recovery duration regressors.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{eval_charts.png}
+    \caption{GEO Optimization Metrics and Per-Node ML Validation Results}
+    \label{fig:eval_charts}
+\end{figure}
+
+\section{Result Analysis}
+
+Table~\ref{tab:geo_ml_results} summarizes the empirical metrics measured directly across all three hospital SQLite/ChromaDB nodes using \texttt{src/evaluation.py}, \texttt{src/node/analytics/risk.py}, and \texttt{src/node/analytics/recovery.py}.
+
+\begin{table}[h!]
+\centering
+\caption{Quantitative GEO Structuring and Per-Node Predictive ML Evaluation}
+\label{tab:geo_ml_results}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{|l|c|c|c|c|c|c|c|}
+\hline
+\textbf{Hospital Node} & \textbf{Cards} & \textbf{BLUF Rate} & \textbf{Tags (Raw $\rightarrow$ GEO)} & \textbf{Dose Pos (\%)} & \textbf{Key Facts $\le$400c} & \textbf{Risk CV AUC} & \textbf{Recovery CV MAE} \\ \hline
+Siddaganga Hospital & 350 & 100\% & $2.48 \rightarrow 19.21$ & 22.6\% & 72.0\% & 0.611 ($n=284$) & 13.0 days ($n=68$) \\ \hline
+MS Ramaiah Hospital & 350 & 100\% & $2.06 \rightarrow 18.37$ & 27.4\% & 66.0\% & 0.708 ($n=291$) & 13.3 days ($n=62$) \\ \hline
+BGS Hospital & 350 & 100\% & $1.98 \rightarrow 18.11$ & 26.3\% & 66.0\% & 0.656 ($n=286$) & 13.1 days ($n=59$) \\ \hline
+\textbf{Network Mean / Total} & \textbf{1,050} & \textbf{100\%} & \textbf{$2.17 \rightarrow 18.56$} & \textbf{25.4\%} & \textbf{68.0\%} & \textbf{0.658 Mean} & \textbf{13.1 days Mean} \\ \hline
+\end{tabular}%
+}
+\end{table}
+
+Key observations from the experimental results:
+\begin{itemize}[leftmargin=*, itemsep=3pt]
+    \item \textbf{Significant Structural Enrichment via GEO:} Converting narrative clinical entries to BLUF Markdown raised semantic provenance tags from an average of 2.17 to 18.56 per record (+755\%) while front-loading core drug dosages within the opening 22.6\%--27.4\% of each document.
+    \item \textbf{Consistent Cross-Validated Predictive Performance:} All three isolated nodes independently exceeded the minimum deployment threshold ($\text{CV AUC} \ge 0.60$) for 30-day readmission prediction (0.611, 0.708, and 0.656) without pooling raw patient records.
+    \item \textbf{Privacy, MedQuAD, and Pipeline Verification:} Automated regression suites verified zero-PHI leakage, small-cell suppression, Ed25519 replay/quota enforcement, and duplicate MedQuAD ID deduplication (10/10 MedQuAD \& public search tests passing; 36/36 targeted privacy, MedQuAD, and synthetic dataset tests passing).
+\end{itemize}

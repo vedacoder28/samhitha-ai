@@ -1,0 +1,16 @@
+\chapter{Conclusion \& Future Enhancements}
+
+\section{Conclusion}
+
+\textbf{SAMHITA-AI} successfully demonstrates that multi-hospital clinical decision support can operate collaboratively, accurately, and in real time without compromising patient privacy or institutional data custody. By isolating raw clinical storage inside cryptographically authenticated hospital nodes and restricting inter-hospital communication to Ed25519-signed \texttt{ScrubbedQuery} requests and differentially disclosed statistical cohorts, the platform prevents direct PHI exposure and small-cell subtraction attacks. Pairing this privacy boundary with Bottom-Line-Up-Front (BLUF) Generative Engine Optimization significantly enriches structured clinical retrieval across 1,051 federated patient records while grounding clinician recommendations in live NCBI PubMed and NIH MedQuAD evidence. Complemented by per-node predictive risk/recovery analytics, offline explainable CT/MRI imaging with Grad-CAM overlays, printable A4 prescriptions, and containerized cloud deployment on Railway HTTPS, SAMHITA-AI provides a complete, reproducible clinical engineering solution.
+
+\section{Future Enhancements}
+
+Several enhancements are planned to extend the clinical depth and production scale of SAMHITA-AI:
+
+\begin{itemize}[leftmargin=*, itemsep=5pt]
+    \item \textbf{HL7 FHIR R4 Interoperability Adapters:} Integrate native HL7 FHIR REST connectors so live hospital EHR deployments can stream standardized \texttt{Patient}, \texttt{Condition}, \texttt{Observation}, and \texttt{MedicationRequest} resources directly into local nodes.
+    \item \textbf{Differentially Private Federated Gradient Aggregation (DP-FedAvg):} Combine cohort statistical consultation with formal $(\epsilon, \delta)$-differentially private federated model weight updates across hospital nodes to improve readmission AUC on rare diseases.
+    \item \textbf{Expanded Multi-Modality Deep Vision Backbones:} Upgrade the offline imaging engine with quantized Vision Transformer / DenseNet ONNX models covering Chest X-Ray pneumonia/tuberculosis screening and diabetic retinopathy fundus grading alongside brain CT/MRI.
+    \item \textbf{Role-Based Access Control (RBAC) \& Persistent Distributed Volumes:} Add fine-grained clinician/pharmacist/auditor roles paired with encrypted cloud volume backups and multi-region node discovery.
+\end{itemize}

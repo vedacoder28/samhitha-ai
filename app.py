@@ -216,26 +216,22 @@ with st.sidebar:
             target_prov = prov_key_map[chosen_prov]
 
             if target_prov == "gemini":
-                api_key_input = st.text_input(
-                    "Gemini API Key",
-                    value=active_llm.api_key if active_llm.provider == "gemini" else config.GEMINI_API_KEY,
-                    type="password",
-                    help="Get from Google AI Studio (https://aistudio.google.com/)",
-                    key="cfg_gemini_key",
-                )
+                api_key_input = config.GEMINI_API_KEY
+                if api_key_input:
+                    st.caption("🔑 Server Gemini API key configured ✓")
+                else:
+                    st.caption("ℹ️ No server Gemini API key set (uses Mock fallback unless configured in environment)")
                 model_choices = ["gemini-1.5-flash", "gemini-2.0-flash", "gemini-1.5-pro"]
                 cur_model = active_llm.model if active_llm.provider == "gemini" else "gemini-1.5-flash"
                 model_idx = model_choices.index(cur_model) if cur_model in model_choices else 0
                 chosen_model = st.selectbox("Model", model_choices, index=model_idx, key="cfg_gemini_model")
                 target_base_url = None
             elif target_prov == "openai":
-                api_key_input = st.text_input(
-                    "OpenAI API Key",
-                    value=active_llm.api_key if active_llm.provider == "openai" else config.OPENAI_API_KEY,
-                    type="password",
-                    help="sk-...",
-                    key="cfg_openai_key",
-                )
+                api_key_input = config.OPENAI_API_KEY
+                if api_key_input:
+                    st.caption("🔑 Server OpenAI API key configured ✓")
+                else:
+                    st.caption("ℹ️ No server OpenAI API key set (uses Mock fallback unless configured in environment)")
                 model_choices = ["gpt-4o-mini", "gpt-4o", "gpt-3.5-turbo"]
                 cur_model = active_llm.model if active_llm.provider == "openai" else "gpt-4o-mini"
                 model_idx = model_choices.index(cur_model) if cur_model in model_choices else 0

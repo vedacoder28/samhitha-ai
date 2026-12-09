@@ -1,0 +1,110 @@
+"""Clinical data templates and pools for 50 medical conditions across 5 departments."""
+
+# 150 Unique Male First Names
+MALE_FIRST_NAMES = [
+    "Aarav", "Abhay", "Aditya", "Ajit", "Akhil", "Alok", "Amar", "Amit", "Anand", "Anil",
+    "Aniruddh", "Anoop", "Arjun", "Arun", "Arvind", "Ashish", "Ashok", "Ashwin", "Balaji", "Bharat",
+    "Bhaskar", "Bipin", "Chandan", "Chetan", "Chirag", "Darshan", "Deepak", "Deven", "Dhanush", "Dilip",
+    "Dinesh", "Divyansh", "Ganesh", "Gautam", "Girish", "Gopal", "Govind", "Hari", "Harish", "Hemant",
+    "Hemanth", "Ishan", "Jagdish", "Jayant", "Jitendra", "Kalyan", "Kamal", "Kapil", "Karan", "Karthik",
+    "Karun", "Kaushik", "Kiran", "Kishore", "Krish", "Krishna", "Krunal", "Kuldeep", "Lakshman", "Lalit",
+    "Lokesh", "Madan", "Madhav", "Mahesh", "Manish", "Manjunath", "Manoj", "Mayank", "Milind", "Mohit",
+    "Mukesh", "Murali", "Nagesh", "Nakul", "Nandan", "Naresh", "Naveen", "Neeraj", "Nikhil", "Nilesh",
+    "Nitin", "Omkar", "Pankaj", "Paras", "Parth", "Pawan", "Pradeep", "Prakash", "Pramod", "Pranab",
+    "Pranav", "Prashant", "Prateek", "Praveen", "Prem", "Puneet", "Raghav", "Rahul", "Rajan", "Rajat",
+    "Rajeev", "Rajendra", "Rajesh", "Rakesh", "Raman", "Ramesh", "Ranjit", "Ravi", "Ravindra", "Ritesh",
+    "Rohan", "Rohit", "Sachin", "Sameer", "Sandeep", "Sanjay", "Sanjeev", "Santosh", "Sarvesh", "Satish",
+    "Saurabh", "Shankar", "Sharad", "Shashank", "Shashi", "Shekhar", "Shravan", "Shreyas", "Siddharth", "Somesh",
+    "Subhash", "Sudhir", "Suhas", "Sumit", "Sundar", "Sunil", "Suresh", "Suraj", "Tarun", "Tejas",
+    "Uday", "Umesh", "Utkarsh", "Vaibhav", "Varun", "Vedant", "Venkat", "Vidhur", "Vijay", "Vikas",
+    "Vikram", "Vinay", "Vineet", "Vinod", "Vipin", "Vishal", "Vivek", "Yash", "Yogesh", "Yuvraj"
+]
+
+# 150 Unique Female First Names
+FEMALE_FIRST_NAMES = [
+    "Aadya", "Aahana", "Aakanksha", "Aarti", "Aditi", "Aishwarya", "Akanksha", "Alka", "Amita", "Amrita",
+    "Ananya", "Anita", "Anjali", "Ankita", "Anupama", "Anuradha", "Aparna", "Archana", "Arpita", "Asha",
+    "Ashwini", "Avani", "Bhavana", "Chaitali", "Champa", "Charu", "Chetana", "Damini", "Deepa", "Deepika",
+    "Deepti", "Devika", "Divya", "Drishti", "Durga", "Gargi", "Gayatri", "Geeta", "Gauri", "Harshita",
+    "Hema", "Hemlata", "Indu", "Indira", "Ishita", "Janaki", "Jaya", "Jyoti", "Kalpana", "Kalyani",
+    "Kamla", "Kanchana", "Kavita", "Keerthi", "Kirthi", "Komal", "Krutika", "Kusuma", "Lalita", "Lata",
+    "Lavanya", "Leela", "Madhavi", "Madhuri", "Malati", "Malini", "Manasi", "Manisha", "Manju", "Maya",
+    "Meena", "Meera", "Meghana", "Mohana", "Nalini", "Namrata", "Nandini", "Nayana", "Neela", "Neeta",
+    "Neha", "Nidhi", "Nikita", "Nupur", "Padma", "Padmini", "Pallavi", "Parvati", "Payal", "Pooja",
+    "Poonam", "Prabhavati", "Pragya", "Pratibha", "Prerna", "Preeti", "Priya", "Priyanka", "Purnima", "Radha",
+    "Radhika", "Rageshwari", "Rajani", "Rajshree", "Rakhi", "Rama", "Rashmi", "Reena", "Rekha", "Renu",
+    "Renuka", "Richa", "Rina", "Rohini", "Roopa", "Rupa", "Rupal", "Sadhana", "Sakshi", "Sandhya",
+    "Sangeeta", "Sapna", "Sarita", "Saroj", "Seema", "Shaila", "Shalini", "Shanta", "Shanti", "Sharada",
+    "Sheela", "Shilpa", "Shobha", "Shraddha", "Shreya", "Shweta", "Simran", "Smita", "Sneha", "Soniya",
+    "Sowmya", "Spandana", "Subhadra", "Suchitra", "Sudha", "Sujata", "Sukanya", "Sulochana", "Suman", "Sumati",
+    "Sunita", "Supriya", "Surekha", "Sushma", "Swati", "Tanvi", "Tara", "Uma", "Urmila", "Urvashi"
+]
+
+# 300 Unique Surnames
+SURNAMES = [
+    "Acharya", "Adiga", "Agrawal", "Aithal", "Amin", "Ananth", "Arakeri", "Aradhya", "Badami", "Bagalkot",
+    "Bajpai", "Baliga", "Bandi", "Banerjee", "Bansal", "Basappa", "Basrur", "Bellary", "Bhagwat", "Bhandari",
+    "Bhat", "Bhatia", "Bhosle", "Bidari", "Bilagi", "Biradar", "Biswas", "Bodas", "Bora", "Borkar",
+    "Bose", "Chakravarti", "Chandran", "Chatterjee", "Chaturvedi", "Chaudhari", "Chauhan", "Chavan", "Chitnis", "Chougule",
+    "Dalvi", "Damle", "Dandekar", "Das", "Dasgupta", "Dharwadkar", "Dave", "Dehadrai", "Deodhar", "Desai",
+    "Deshmukh", "Deshpande", "Devadiga", "Devaraj", "Dhar", "Dharmadhikari", "Dhavale", "Dholakia", "Dixit", "Dmello",
+    "Doshi", "Dubey", "Dutta", "Gadag", "Gadgil", "Gaikwad", "Gaitonde", "Gandhi", "Ganguly", "Ganiga",
+    "Garud", "Gavaskar", "Ghosh", "Godbole", "Gokhale", "Gopal", "Goswami", "Gouda", "Gowda", "Guha",
+    "Gupta", "Halappa", "Halder", "Hanchinal", "Hande", "Hegde", "Hiremath", "Holla", "Honnappa", "Hosmani",
+    "Hulmani", "Inamdar", "Iyengar", "Iyer", "Jadhav", "Jain", "Jaiswal", "Javali", "Jha", "Jog",
+    "Joshi", "Kadur", "Kaikini", "Kakade", "Kalghatgi", "Kamat", "Kamble", "Kane", "Kanitkar", "Karandikar",
+    "Karnad", "Karnik", "Katti", "Kaul", "Kelkar", "Khan", "Khatri", "Kher", "Khot", "Kini",
+    "Kirloskar", "Kittur", "Kodagu", "Koli", "Kolte", "Koppal", "Korwar", "Kotian", "Kotnis", "Kotresh",
+    "Koushik", "Kripalani", "Kuber", "Kudva", "Kulkarni", "Kumar", "Kundu", "Kurup", "Lad", "Lahiri",
+    "Lakhotia", "Lal", "Limbavali", "Lokhande", "Madappa", "Madhavan", "Mahajan", "Mahale", "Mahapatra", "Mahendra",
+    "Maheshwari", "Mainkar", "Majumdar", "Malagi", "Malhotra", "Mallick", "Mandi", "Mane", "Manjunath", "Marathe",
+    "Mascarenhas", "Mathew", "Mathur", "Mayya", "Medappa", "Mehta", "Menon", "Merchant", "Mishra", "Misquitta",
+    "Mitra", "Modak", "Modi", "Mogaveera", "Mohan", "Mohanty", "Mondal", "Moodbidri", "Moras", "Mudhol",
+    "Mukerjee", "Mukherjee", "Munshi", "Murthy", "Nadiger", "Nadkarni", "Nagabhushan", "Nagaraj", "Nagendra", "Naik",
+    "Nambiar", "Nanda", "Narang", "Narasimhan", "Narayan", "Narendranath", "Narvekar", "Nataraj", "Nayak", "Nerurkar",
+    "Nigam", "Nimbalkar", "Pai", "Pal", "Pandit", "Panicker", "Pant", "Paranjape", "Parasher", "Parekh",
+    "Parikh", "Pasricha", "Patel", "Pathak", "Patil", "Patnaik", "Phatak", "Pillai", "Prabhu", "Pradhan",
+    "Prasad", "Pujari", "Purohit", "Raikar", "Raina", "Rajan", "Rajgopal", "Rajput", "Ramachandran", "Ramakrishna",
+    "Raman", "Ramanathan", "Rane", "Ranganath", "Rangnekar", "Rao", "Rastogi", "Rathore", "Ravan", "Ray",
+    "Reddy", "Rege", "Roy", "Sabnis", "Sadananda", "Sahasrabuddhe", "Sahay", "Sahu", "Saldanha", "Samant",
+    "Sandhu", "Sane", "Sanghavi", "Saraf", "Saran", "Sarangi", "Sardesai", "Sarkar", "Sarma", "Sathe",
+    "Saxena", "Sen", "Sengupta", "Setlur", "Shah", "Sharma", "Shastri", "Shekar", "Shenoy", "Shettigar",
+    "Shetty", "Shinde", "Shirali", "Shirodkar", "Shukla", "Simha", "Singhal", "Sinha", "Somani", "Somayaji",
+    "Soni", "Sood", "Srinivas", "Srivastava", "Subbarao", "Sukhatme", "Sunder", "Suri", "Talwar", "Tandon",
+    "Tendulkar", "Thakkar", "Thakur", "Thimmanna", "Thomas", "Tiwari", "Tripathi", "Trivedi", "Udpa", "Ullal",
+    "Upadhyay", "Urs", "Vaidya", "Vaishnav", "Vani", "Varma", "Ved", "Venkataraman", "Verma", "Vora"
+]
+
+# Diverse Bangalore & Karnataka Localities for addresses
+LOCALITIES = [
+    "Indiranagar, Bengaluru, Karnataka 560038",
+    "Koramangala 4th Block, Bengaluru, Karnataka 560034",
+    "Jayanagar 9th Block, Bengaluru, Karnataka 560069",
+    "Malleshwaram 8th Cross, Bengaluru, Karnataka 560003",
+    "Whitefield Main Road, Bengaluru, Karnataka 560066",
+    "HSR Layout Sector 2, Bengaluru, Karnataka 560102",
+    "Rajajinagar 2nd Stage, Bengaluru, Karnataka 560010",
+    "Basavanagudi, Bengaluru, Karnataka 560004",
+    "JP Nagar 5th Phase, Bengaluru, Karnataka 560078",
+    "Hebbal Kempapura, Bengaluru, Karnataka 560024",
+    "Yelahanka New Town, Bengaluru, Karnataka 560064",
+    "BTM Layout 2nd Stage, Bengaluru, Karnataka 560076",
+    "Vijayanagar Club Road, Bengaluru, Karnataka 560040",
+    "Banashankari 3rd Stage, Bengaluru, Karnataka 560085",
+    "Electronic City Phase 1, Bengaluru, Karnataka 560100",
+    "B.H. Road, Tumakuru, Karnataka 572102",
+    "SS Puram, Tumakuru, Karnataka 572103",
+    "Kuvempunagar, Mysuru, Karnataka 570023",
+    "Gokulam 3rd Stage, Mysuru, Karnataka 570002",
+    "Vidyanagar, Hubballi, Karnataka 580021",
+    "Kadri Hills, Mangaluru, Karnataka 575004",
+    "Bejai Main Road, Mangaluru, Karnataka 575004",
+    "Sadashivnagar, Belagavi, Karnataka 590001",
+    "Cantonment, Ballari, Karnataka 583101",
+    "Chamarajpet, Bengaluru, Karnataka 560018",
+    "Seshadripuram, Bengaluru, Karnataka 560020",
+    "Yeshwanthpur Industrial Area, Bengaluru, Karnataka 560022",
+    "Frazer Town, Bengaluru, Karnataka 560005",
+    "Cooke Town, Bengaluru, Karnataka 560084",
+    "Kalyan Nagar HRBR Layout, Bengaluru, Karnataka 560043"
+]
