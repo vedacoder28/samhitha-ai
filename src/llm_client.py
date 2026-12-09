@@ -138,7 +138,9 @@ class LLMClient:
         temperature: float,
     ) -> str:
         if not self.api_key:
+            self.last_error = "Missing Gemini API key."
             return ""
+        self.last_error = ""
         try:
             import requests
 
@@ -173,13 +175,22 @@ class LLMClient:
                     if parts:
                         return parts[0].get("text", "").strip()
             else:
+                msg = resp.text[:200]
+                try:
+                    err_obj = resp.json().get("error", {})
+                    if err_obj.get("message"):
+                        msg = err_obj["message"]
+                except Exception:
+                    pass
+                self.last_error = f"HTTP {resp.status_code}: {msg}"
                 logger.warning(
                     "Gemini API returned status %d: %s",
                     resp.status_code,
-                    resp.text[:200],
+                    msg,
                 )
                 return ""
         except Exception as exc:
+            self.last_error = str(exc)
             logger.warning("Gemini completion request failed: %s", exc)
             return ""
         return ""
@@ -199,6 +210,9 @@ class LLMClient:
             )
             if result:
                 return True, f"Connected to {self.provider.upper()} ({self.model})"
+            detail = getattr(self, "last_error", "")
+            if detail:
+                return False, f"{self.provider.upper()} error: {detail}"
             return False, f"LLM returned empty completion. Check {self.provider.upper()} credentials."
         except Exception as exc:
             return False, f"Connection failed: {exc}"
