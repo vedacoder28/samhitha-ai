@@ -169,7 +169,7 @@ class LLMClient:
                 }
 
             headers = {"Content-Type": "application/json"}
-            resp = requests.post(url, headers=headers, json=payload, timeout=30)
+            resp = requests.post(url, headers=headers, json=payload, timeout=60)
             if resp.status_code == 200:
                 data = resp.json()
                 candidates = data.get("candidates", [])
@@ -208,7 +208,7 @@ class LLMClient:
             result = self.complete(
                 system="You are a clinical verification tool.",
                 user=test_prompt,
-                max_tokens=10,
+                max_tokens=32,
                 temperature=0.0,
             )
             if result:

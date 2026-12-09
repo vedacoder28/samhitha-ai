@@ -197,17 +197,14 @@ with st.sidebar:
                 unsafe_allow_html=True,
             )
 
-            prov_options = ["Google Gemini", "OpenAI", "Deterministic Mock"]
-            default_idx = 0 if active_llm.provider == "gemini" else (
-                1 if active_llm.provider == "openai" else 2
-            )
+            prov_options = ["Google Gemini", "Deterministic Mock"]
+            default_idx = 0 if active_llm.provider == "gemini" else 1
             if active_llm.mode == "mock" and not active_llm.api_key:
-                default_idx = 2
+                default_idx = 1
 
             chosen_prov = st.selectbox("Provider", prov_options, index=default_idx, key="cfg_llm_prov")
             prov_key_map = {
                 "Google Gemini": "gemini",
-                "OpenAI": "openai",
                 "Deterministic Mock": "mock",
             }
             target_prov = prov_key_map[chosen_prov]
@@ -222,17 +219,6 @@ with st.sidebar:
                 cur_model = active_llm.model if active_llm.provider == "gemini" else "gemini-3.8-flash"
                 model_idx = model_choices.index(cur_model) if cur_model in model_choices else 0
                 chosen_model = st.selectbox("Model", model_choices, index=model_idx, key="cfg_gemini_model")
-                target_base_url = None
-            elif target_prov == "openai":
-                api_key_input = config.OPENAI_API_KEY
-                if api_key_input:
-                    st.caption("🔑 Server OpenAI API key configured ✓")
-                else:
-                    st.caption("ℹ️ No server OpenAI API key set (uses Mock fallback unless configured in environment)")
-                model_choices = ["gpt-4o-mini", "gpt-4o", "gpt-3.5-turbo"]
-                cur_model = active_llm.model if active_llm.provider == "openai" else "gpt-4o-mini"
-                model_idx = model_choices.index(cur_model) if cur_model in model_choices else 0
-                chosen_model = st.selectbox("Model", model_choices, index=model_idx, key="cfg_openai_model")
                 target_base_url = None
             else:
                 api_key_input = ""
