@@ -218,8 +218,8 @@ with st.sidebar:
                     st.caption("🔑 Server Gemini API key configured ✓")
                 else:
                     st.caption("ℹ️ No server Gemini API key set (uses Mock fallback unless configured in environment)")
-                model_choices = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.5-pro"]
-                cur_model = active_llm.model if active_llm.provider == "gemini" else "gemini-2.5-flash"
+                model_choices = ["gemini-3.8-flash", "gemini-2.5-flash", "gemini-2.5-pro"]
+                cur_model = active_llm.model if active_llm.provider == "gemini" else "gemini-3.8-flash"
                 model_idx = model_choices.index(cur_model) if cur_model in model_choices else 0
                 chosen_model = st.selectbox("Model", model_choices, index=model_idx, key="cfg_gemini_model")
                 target_base_url = None

@@ -111,7 +111,9 @@ class LLMClient:
     ) -> str:
         client = self._get_openai_client()
         if not client:
+            self.last_error = "OpenAI client not initialized (check API key)."
             return ""
+        self.last_error = ""
         try:
             messages = []
             if system:
@@ -127,6 +129,7 @@ class LLMClient:
             choice = response.choices[0] if response.choices else None
             return choice.message.content.strip() if choice and choice.message.content else ""
         except Exception as exc:
+            self.last_error = str(exc)
             logger.warning("OpenAI completion request failed: %s", exc)
             return ""
 
