@@ -555,13 +555,15 @@ def render_tab_entry(hospital: str) -> None:
 
         # Prediction Badges
         p_col1, p_col2 = st.columns(2)
-        risk = result.get("risk", {})
-        recovery = result.get("recovery", {})
+        risk_raw = result.get("risk", {})
+        risk = risk_raw.to_dict() if hasattr(risk_raw, "to_dict") else (risk_raw or {})
+        rec_raw = result.get("recovery", {})
+        recovery = rec_raw.to_dict() if hasattr(rec_raw, "to_dict") else (rec_raw or {})
 
         with p_col1:
             band = risk.get("band", "Low")
-            prob = risk.get("probability")
-            method = risk.get("method", "rule")
+            prob = risk.get("prob") if risk.get("prob") is not None else risk.get("probability")
+            method = risk.get("method", "heuristic")
             if method == "model" and prob is not None:
                 risk_label = f"{band} ({int(prob * 100)}%)"
                 sub_label = "Estimated from this hospital's past cases"
@@ -570,18 +572,22 @@ def render_tab_entry(hospital: str) -> None:
                 sub_label = "Rule-based indicator (not a trained model)"
 
             st.markdown(stat("Admission / Readmission Risk", risk_label, sublabel=sub_label), unsafe_allow_html=True)
-            if risk.get("reasons"):
-                st.caption("Top factors: " + ", ".join(risk["reasons"][:3]))
+            reasons = risk.get("reasons") or []
+            if reasons:
+                st.caption("Top factors: " + ", ".join(reasons[:3]))
 
         with p_col2:
-            r_method = recovery.get("method", "insufficient_data")
-            if r_method == "model" and recovery.get("expected_days") is not None:
-                mae_str = f" ± {int(recovery.get('mae', 3))}" if recovery.get("mae") else ""
-                rec_label = f"≈ {int(recovery['expected_days'])} days{mae_str}"
+            r_method = recovery.get("method", "historical")
+            days_val = recovery.get("value") if recovery.get("value") is not None else recovery.get("expected_days")
+            if r_method == "model" and days_val is not None:
+                mae_val = recovery.get("mae")
+                mae_str = f" ± {round(float(mae_val))}" if mae_val is not None else ""
+                rec_label = f"≈ {round(float(days_val))} days{mae_str}"
                 sub_rec = "Model estimate"
-            elif r_method == "cohort_median" and recovery.get("expected_days") is not None:
-                rec_label = f"Median {int(recovery['expected_days'])} days"
-                sub_rec = f"From {recovery.get('similar_n', 0)} similar cases"
+            elif r_method in ("historical", "cohort_median") and days_val is not None:
+                sim_n = recovery.get("n") if recovery.get("n") is not None else recovery.get("similar_n", 0)
+                rec_label = f"Median {round(float(days_val))} days"
+                sub_rec = f"From {sim_n} similar cases"
             else:
                 rec_label = "Not enough data"
                 sub_rec = "Add more completed cases to train"
