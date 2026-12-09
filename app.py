@@ -197,20 +197,17 @@ with st.sidebar:
                 unsafe_allow_html=True,
             )
 
-            prov_options = ["Google Gemini", "OpenAI", "Ollama (Local)", "Deterministic Mock"]
+            prov_options = ["Google Gemini", "OpenAI", "Deterministic Mock"]
             default_idx = 0 if active_llm.provider == "gemini" else (
-                1 if active_llm.provider == "openai" else (
-                    2 if active_llm.provider == "ollama" else 3
-                )
+                1 if active_llm.provider == "openai" else 2
             )
             if active_llm.mode == "mock" and not active_llm.api_key:
-                default_idx = 3
+                default_idx = 2
 
             chosen_prov = st.selectbox("Provider", prov_options, index=default_idx, key="cfg_llm_prov")
             prov_key_map = {
                 "Google Gemini": "gemini",
                 "OpenAI": "openai",
-                "Ollama (Local)": "ollama",
                 "Deterministic Mock": "mock",
             }
             target_prov = prov_key_map[chosen_prov]
@@ -237,14 +234,6 @@ with st.sidebar:
                 model_idx = model_choices.index(cur_model) if cur_model in model_choices else 0
                 chosen_model = st.selectbox("Model", model_choices, index=model_idx, key="cfg_openai_model")
                 target_base_url = None
-            elif target_prov == "ollama":
-                api_key_input = "ollama"
-                target_base_url = st.text_input(
-                    "Ollama Base URL",
-                    value=active_llm.base_url or "http://localhost:11434/v1",
-                    key="cfg_ollama_url",
-                )
-                chosen_model = st.text_input("Ollama Model", value="llama3.2", key="cfg_ollama_model")
             else:
                 api_key_input = ""
                 chosen_model = "deterministic-template"
