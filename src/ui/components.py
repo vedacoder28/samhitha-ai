@@ -1,6 +1,8 @@
 import html
 from typing import Any, Optional
 
+import config
+
 
 def card(content: str, title: str = "", subtitle: str = "") -> str:
     """Render an HTML surface card container with optional title and subtitle."""
