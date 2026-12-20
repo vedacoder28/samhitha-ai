@@ -550,6 +550,20 @@ html, body, [class*="css"] {
     box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35) !important;
 }
 
+[data-testid="stFormSubmitButton"] button[kind="primary"] {
+    background: linear-gradient(90deg, #4F46E5 0%, #0EA5E9 55%, #14B8A6 100%) !important;
+    border: none !important;
+    color: #FFFFFF !important;
+    font-weight: 700 !important;
+    border-radius: 10px !important;
+    box-shadow: 0 6px 18px rgba(79, 70, 229, 0.35) !important;
+    transition: transform 0.15s ease, filter 0.15s ease !important;
+}
+[data-testid="stFormSubmitButton"] button[kind="primary"]:hover {
+    filter: brightness(1.08);
+    transform: translateY(-1px);
+}
+
 @media (max-width: 900px) {
     [data-testid="column"] {
         width: 100% !important;

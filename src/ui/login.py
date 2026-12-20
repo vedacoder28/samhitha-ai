@@ -162,79 +162,57 @@ def require_login() -> Optional[str]:
         left_col, right_col = st.columns([1.05, 1.15], gap="large")
 
         with left_col:
-            st.markdown(
-                """
-                <div class="motion-enter" style="
-                    background: radial-gradient(circle at 30% 20%, rgba(99, 102, 241, 0.22), transparent 55%),
-                                radial-gradient(circle at 80% 80%, rgba(20, 184, 166, 0.18), transparent 55%),
-                                linear-gradient(145deg, #0B0F1A 0%, #12172A 60%, #0F1E2E 100%);
-                    border: 1px solid #26314A;
-                    border-radius: 18px;
-                    padding: 28px 26px;
-                    min-height: 390px;
-                    display: flex;
-                    flex-direction: column;
-                    justify-content: space-between;
-                    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.38);
-                ">
-                    <div style="display:flex;align-items:center;gap:10px;">
-                        <div style="
-                            width:32px;height:32px;border-radius:9px;
-                            background: linear-gradient(135deg, #4F46E5, #06B6D4);
-                            display:flex;align-items:center;justify-content:center;
-                            font-weight:800;color:#FFFFFF;font-size:15px;
-                            box-shadow: 0 4px 12px rgba(79, 70, 229, 0.45);
-                        ">S</div>
-                        <span style="font-size:15px;font-weight:700;color:#F8FAFC;letter-spacing:-0.01em;">SAMHITA-AI</span>
-                    </div>
-
-                    <div style="margin:14px 0;display:flex;justify-content:center;">
-                        <svg viewBox="0 0 260 150" width="100%" height="145" xmlns="http://www.w3.org/2000/svg">
-                            <defs>
-                                <linearGradient id="waveGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                                    <stop offset="0%" stop-color="#A78BFA" stop-opacity="0.75"/>
-                                    <stop offset="50%" stop-color="#38BDF8" stop-opacity="0.65"/>
-                                    <stop offset="100%" stop-color="#2DD4BF" stop-opacity="0.8"/>
-                                </linearGradient>
-                            </defs>
-                            <path d="M40,85 C30,45 75,20 120,30 C165,40 215,20 225,65 C235,110 185,135 135,125 C85,115 50,125 40,85 Z" fill="none" stroke="url(#waveGrad)" stroke-width="1.3" opacity="0.35"/>
-                            <path d="M52,83 C44,50 82,28 122,37 C162,46 205,29 214,67 C223,105 179,126 135,117 C91,108 60,116 52,83 Z" fill="none" stroke="url(#waveGrad)" stroke-width="1.3" opacity="0.5"/>
-                            <path d="M64,81 C58,55 89,37 124,44 C159,51 195,38 203,69 C211,100 173,117 135,109 C97,101 70,107 64,81 Z" fill="none" stroke="url(#waveGrad)" stroke-width="1.3" opacity="0.65"/>
-                            <path d="M76,79 C72,60 96,46 126,51 C156,56 185,47 192,71 C199,95 167,108 135,101 C103,94 80,98 76,79 Z" fill="none" stroke="url(#waveGrad)" stroke-width="1.4" opacity="0.85"/>
-                            <path d="M88,77 C86,65 103,55 128,58 C153,61 175,56 181,73 C187,90 161,99 135,93 C109,87 90,89 88,77 Z" fill="none" stroke="url(#waveGrad)" stroke-width="1.5"/>
-                        </svg>
-                    </div>
-
-                    <div>
-                        <div style="font-size:26px;font-weight:800;line-height:1.15;color:#FFFFFF;letter-spacing:-0.02em;">
-                            Privacy-preserving<br>
-                            <span style="background:linear-gradient(90deg, #A78BFA 0%, #38BDF8 55%, #2DD4BF 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">
-                                healthcare AI.
-                            </span>
-                        </div>
-                        <div style="margin-top:10px;font-size:11.5px;color:#94A3B8;font-weight:500;">
-                            <span class="live-dot"></span>Zero-PHI · Ed25519 Signed · Federated Nodes
-                        </div>
-                    </div>
-                </div>
-                """,
-                unsafe_allow_html=True,
+            left_html = (
+                '<div class="motion-enter" style="'
+                'background: radial-gradient(circle at 30% 20%, rgba(99, 102, 241, 0.24), transparent 55%), '
+                'radial-gradient(circle at 80% 80%, rgba(20, 184, 166, 0.20), transparent 55%), '
+                'linear-gradient(145deg, #0B0F1A 0%, #12172A 60%, #0F1E2E 100%); '
+                'border: 1px solid #26314A; border-radius: 18px; padding: 28px 26px; '
+                'min-height: 390px; display: flex; flex-direction: column; '
+                'justify-content: space-between; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.38);">'
+                '<div style="display:flex;align-items:center;gap:10px;">'
+                '<div style="width:32px;height:32px;border-radius:9px;'
+                'background:linear-gradient(135deg,#4F46E5,#06B6D4);'
+                'display:flex;align-items:center;justify-content:center;'
+                'font-weight:800;color:#FFFFFF;font-size:15px;'
+                'box-shadow:0 4px 12px rgba(79,70,229,0.45);">S</div>'
+                '<span style="font-size:15px;font-weight:700;color:#F8FAFC;letter-spacing:-0.01em;">SAMHITA-AI</span>'
+                '</div>'
+                '<div style="margin:14px 0;display:flex;justify-content:center;">'
+                '<svg viewBox="0 0 260 150" width="100%" height="145" xmlns="http://www.w3.org/2000/svg">'
+                '<defs><linearGradient id="waveGrad" x1="0%" y1="0%" x2="100%" y2="100%">'
+                '<stop offset="0%" stop-color="#A78BFA" stop-opacity="0.8"/>'
+                '<stop offset="50%" stop-color="#38BDF8" stop-opacity="0.7"/>'
+                '<stop offset="100%" stop-color="#2DD4BF" stop-opacity="0.85"/>'
+                '</linearGradient></defs>'
+                '<path d="M40,85 C30,45 75,20 120,30 C165,40 215,20 225,65 C235,110 185,135 135,125 C85,115 50,125 40,85 Z" fill="none" stroke="url(#waveGrad)" stroke-width="1.3" opacity="0.35"/>'
+                '<path d="M52,83 C44,50 82,28 122,37 C162,46 205,29 214,67 C223,105 179,126 135,117 C91,108 60,116 52,83 Z" fill="none" stroke="url(#waveGrad)" stroke-width="1.3" opacity="0.5"/>'
+                '<path d="M64,81 C58,55 89,37 124,44 C159,51 195,38 203,69 C211,100 173,117 135,109 C97,101 70,107 64,81 Z" fill="none" stroke="url(#waveGrad)" stroke-width="1.3" opacity="0.65"/>'
+                '<path d="M76,79 C72,60 96,46 126,51 C156,56 185,47 192,71 C199,95 167,108 135,101 C103,94 80,98 76,79 Z" fill="none" stroke="url(#waveGrad)" stroke-width="1.4" opacity="0.85"/>'
+                '<path d="M88,77 C86,65 103,55 128,58 C153,61 175,56 181,73 C187,90 161,99 135,93 C109,87 90,89 88,77 Z" fill="none" stroke="url(#waveGrad)" stroke-width="1.5"/>'
+                '</svg></div>'
+                '<div>'
+                '<div style="font-size:26px;font-weight:800;line-height:1.15;color:#FFFFFF;letter-spacing:-0.02em;">'
+                'Privacy-preserving<br>'
+                '<span style="background:linear-gradient(90deg,#A78BFA 0%,#38BDF8 55%,#2DD4BF 100%);'
+                '-webkit-background-clip:text;-webkit-text-fill-color:transparent;">healthcare AI.</span>'
+                '</div>'
+                '<div style="margin-top:10px;font-size:11.5px;color:#94A3B8;font-weight:500;">'
+                '<span class="live-dot"></span>Zero-PHI · Ed25519 Signed · Federated Nodes'
+                '</div></div></div>'
             )
+            st.markdown(left_html, unsafe_allow_html=True)
 
         with right_col:
-            st.markdown(
-                """
-                <div class="motion-enter" style="padding: 8px 4px 10px 4px;">
-                    <div style="font-size:24px;font-weight:800;color:var(--text-strong);letter-spacing:-0.02em;margin-bottom:4px;">
-                        Welcome back
-                    </div>
-                    <div style="font-size:13px;color:var(--muted);margin-bottom:14px;">
-                        Sign in to access your isolated hospital node and clinical workspace.
-                    </div>
-                </div>
-                """,
-                unsafe_allow_html=True,
+            right_html = (
+                '<div class="motion-enter" style="padding:8px 4px 10px 4px;">'
+                '<div style="font-size:24px;font-weight:800;color:var(--text-strong);letter-spacing:-0.02em;margin-bottom:4px;">'
+                'Welcome back</div>'
+                '<div style="font-size:13px;color:var(--muted);margin-bottom:14px;">'
+                'Sign in to access your isolated hospital node and clinical workspace.</div>'
+                '</div>'
             )
+            st.markdown(right_html, unsafe_allow_html=True)
 
             selected_hospital = st.selectbox(
                 "Hospital Node",
