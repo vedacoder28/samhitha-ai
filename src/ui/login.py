@@ -156,128 +156,196 @@ def require_login() -> Optional[str]:
             auth_state["last_active"] = now
             return hosp
 
-    # Render login interface in a centered layout
-    _, col, _ = st.columns([1, 2, 1])
-    with col:
-        st.markdown(
-            '<div class="ui-card motion-enter" style="padding:24px;text-align:center;">'
-            '<div class="title-gradient" style="font-size:28px;margin-bottom:4px;">SAMHITA-AI</div>'
-            "<div style=\"font-size:13px;color:#94A3B8;margin-bottom:14px;font-weight:500;\">Doctor's and Clinical Support System</div>"
-            '<div style="font-size:15px;font-weight:600;margin-bottom:6px;color:#F8FAFC;">'
-            '<span class="live-dot"></span>Hospital Node Login</div>'
-            "</div>",
-            unsafe_allow_html=True,
-        )
+    # Render modern split-card login interface
+    _, outer_col, _ = st.columns([0.35, 3.3, 0.35])
+    with outer_col:
+        left_col, right_col = st.columns([1.05, 1.15], gap="large")
 
-        selected_hospital = st.selectbox(
-            "SELECT HOSPITAL",
-            options=config.HOSPITALS,
-            key="login_hospital_select",
-        )
-
-        node = get_node(selected_hospital)
-        locked = node.is_locked_out()
-        if locked:
-            rem = node.lockout_remaining_seconds()
-            wait_msg = f" Please wait {rem} seconds before trying again." if rem else " Please wait before trying again."
+        with left_col:
             st.markdown(
-                f'<div class="ui-banner motion-shake" style="background:#450A0A !important;border-left:4px solid #EF4444 !important;color:#FCA5A5 !important;">'
-                f"🔒 Node is locked due to repeated failed attempts.{html.escape(wait_msg)}"
-                f"</div>",
+                """
+                <div class="motion-enter" style="
+                    background: radial-gradient(circle at 30% 20%, rgba(99, 102, 241, 0.22), transparent 55%),
+                                radial-gradient(circle at 80% 80%, rgba(20, 184, 166, 0.18), transparent 55%),
+                                linear-gradient(145deg, #0B0F1A 0%, #12172A 60%, #0F1E2E 100%);
+                    border: 1px solid #26314A;
+                    border-radius: 18px;
+                    padding: 28px 26px;
+                    min-height: 390px;
+                    display: flex;
+                    flex-direction: column;
+                    justify-content: space-between;
+                    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.38);
+                ">
+                    <div style="display:flex;align-items:center;gap:10px;">
+                        <div style="
+                            width:32px;height:32px;border-radius:9px;
+                            background: linear-gradient(135deg, #4F46E5, #06B6D4);
+                            display:flex;align-items:center;justify-content:center;
+                            font-weight:800;color:#FFFFFF;font-size:15px;
+                            box-shadow: 0 4px 12px rgba(79, 70, 229, 0.45);
+                        ">S</div>
+                        <span style="font-size:15px;font-weight:700;color:#F8FAFC;letter-spacing:-0.01em;">SAMHITA-AI</span>
+                    </div>
+
+                    <div style="margin:14px 0;display:flex;justify-content:center;">
+                        <svg viewBox="0 0 260 150" width="100%" height="145" xmlns="http://www.w3.org/2000/svg">
+                            <defs>
+                                <linearGradient id="waveGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                                    <stop offset="0%" stop-color="#A78BFA" stop-opacity="0.75"/>
+                                    <stop offset="50%" stop-color="#38BDF8" stop-opacity="0.65"/>
+                                    <stop offset="100%" stop-color="#2DD4BF" stop-opacity="0.8"/>
+                                </linearGradient>
+                            </defs>
+                            <path d="M40,85 C30,45 75,20 120,30 C165,40 215,20 225,65 C235,110 185,135 135,125 C85,115 50,125 40,85 Z" fill="none" stroke="url(#waveGrad)" stroke-width="1.3" opacity="0.35"/>
+                            <path d="M52,83 C44,50 82,28 122,37 C162,46 205,29 214,67 C223,105 179,126 135,117 C91,108 60,116 52,83 Z" fill="none" stroke="url(#waveGrad)" stroke-width="1.3" opacity="0.5"/>
+                            <path d="M64,81 C58,55 89,37 124,44 C159,51 195,38 203,69 C211,100 173,117 135,109 C97,101 70,107 64,81 Z" fill="none" stroke="url(#waveGrad)" stroke-width="1.3" opacity="0.65"/>
+                            <path d="M76,79 C72,60 96,46 126,51 C156,56 185,47 192,71 C199,95 167,108 135,101 C103,94 80,98 76,79 Z" fill="none" stroke="url(#waveGrad)" stroke-width="1.4" opacity="0.85"/>
+                            <path d="M88,77 C86,65 103,55 128,58 C153,61 175,56 181,73 C187,90 161,99 135,93 C109,87 90,89 88,77 Z" fill="none" stroke="url(#waveGrad)" stroke-width="1.5"/>
+                        </svg>
+                    </div>
+
+                    <div>
+                        <div style="font-size:26px;font-weight:800;line-height:1.15;color:#FFFFFF;letter-spacing:-0.02em;">
+                            Privacy-preserving<br>
+                            <span style="background:linear-gradient(90deg, #A78BFA 0%, #38BDF8 55%, #2DD4BF 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">
+                                healthcare AI.
+                            </span>
+                        </div>
+                        <div style="margin-top:10px;font-size:11.5px;color:#94A3B8;font-weight:500;">
+                            <span class="live-dot"></span>Zero-PHI · Ed25519 Signed · Federated Nodes
+                        </div>
+                    </div>
+                </div>
+                """,
                 unsafe_allow_html=True,
             )
-            return None
 
-        hospital_has_code = node.has_login_code()
-
-        if not hospital_has_code:
-            st.info(
-                f"No passcode set for {selected_hospital}. Please establish an initial access code."
+        with right_col:
+            st.markdown(
+                """
+                <div class="motion-enter" style="padding: 8px 4px 10px 4px;">
+                    <div style="font-size:24px;font-weight:800;color:var(--text-strong);letter-spacing:-0.02em;margin-bottom:4px;">
+                        Welcome back
+                    </div>
+                    <div style="font-size:13px;color:var(--muted);margin-bottom:14px;">
+                        Sign in to access your isolated hospital node and clinical workspace.
+                    </div>
+                </div>
+                """,
+                unsafe_allow_html=True,
             )
-            with st.form("login_setup_form", clear_on_submit=False):
-                new_code = st.text_input(
-                    "Establish Login Code (min 8 chars)",
-                    type="password",
-                    key="login_new_code",
-                )
-                confirm_code = st.text_input(
-                    "Confirm Login Code",
-                    type="password",
-                    key="login_confirm_code",
-                )
-                setup_submitted = st.form_submit_button(
-                    "🔐 Set Code & Log In",
-                    type="primary",
-                    use_container_width=True,
-                )
 
-            if setup_submitted:
-                if len(new_code) < config.LOGIN_MIN_LEN:
-                    st.markdown(
-                        f'<div class="ui-banner motion-shake" style="background:#450A0A !important;border-left:4px solid #EF4444 !important;color:#FCA5A5 !important;">'
-                        f"Login code must be at least {config.LOGIN_MIN_LEN} characters long."
-                        f"</div>",
-                        unsafe_allow_html=True,
-                    )
-                elif new_code != confirm_code:
-                    st.markdown(
-                        '<div class="ui-banner motion-shake" style="background:#450A0A !important;border-left:4px solid #EF4444 !important;color:#FCA5A5 !important;">'
-                        "Login codes do not match."
-                        "</div>",
-                        unsafe_allow_html=True,
-                    )
-                else:
-                    success = node.set_login_code(new_code)
-                    if success:
-                        _, token = node.authenticate(new_code)
-                        st.session_state["auth"] = {
-                            "hospital": selected_hospital,
-                            "token": token,
-                            "last_active": time.time(),
-                        }
-                        st.session_state["just_logged_in"] = selected_hospital
-                        _play_access_granted_motion(selected_hospital)
-                        st.rerun()
-                    else:
-                        st.error("Failed to set access code. Please try again.")
-        else:
-            with st.form("login_auth_form", clear_on_submit=False):
-                code = st.text_input(
-                    "Enter LOGIN CODE (Press Enter or click Login)",
-                    type="password",
-                    key="login_existing_code",
-                )
-                login_submitted = st.form_submit_button(
-                    "🔓 Login",
-                    type="primary",
-                    use_container_width=True,
-                )
+            selected_hospital = st.selectbox(
+                "Hospital Node",
+                options=config.HOSPITALS,
+                key="login_hospital_select",
+            )
 
-            if login_submitted:
-                if not code:
-                    st.markdown(
-                        '<div class="ui-banner motion-shake" style="background:#450A0A !important;border-left:4px solid #EF4444 !important;color:#FCA5A5 !important;">'
-                        "Please enter your login code."
-                        "</div>",
-                        unsafe_allow_html=True,
+            node = get_node(selected_hospital)
+            locked = node.is_locked_out()
+            if locked:
+                rem = node.lockout_remaining_seconds()
+                wait_msg = f" Please wait {rem} seconds before trying again." if rem else " Please wait before trying again."
+                st.markdown(
+                    f'<div class="ui-banner motion-shake" style="background:#450A0A !important;border-left:4px solid #EF4444 !important;color:#FCA5A5 !important;">'
+                    f"🔒 Node is locked due to repeated failed attempts.{html.escape(wait_msg)}"
+                    f"</div>",
+                    unsafe_allow_html=True,
+                )
+                return None
+
+            hospital_has_code = node.has_login_code()
+
+            if not hospital_has_code:
+                st.info(
+                    f"No passcode set for {selected_hospital}. Please establish an initial access code."
+                )
+                with st.form("login_setup_form", clear_on_submit=False):
+                    new_code = st.text_input(
+                        "Establish Login Code (min 8 chars)",
+                        type="password",
+                        key="login_new_code",
                     )
-                else:
-                    is_valid, token = node.authenticate(code)
-                    if is_valid:
-                        st.session_state["auth"] = {
-                            "hospital": selected_hospital,
-                            "token": token,
-                            "last_active": time.time(),
-                        }
-                        st.session_state["just_logged_in"] = selected_hospital
-                        _play_access_granted_motion(selected_hospital)
-                        st.rerun()
-                    else:
+                    confirm_code = st.text_input(
+                        "Confirm Login Code",
+                        type="password",
+                        key="login_confirm_code",
+                    )
+                    setup_submitted = st.form_submit_button(
+                        "🔐 Set Code & Sign in →",
+                        type="primary",
+                        use_container_width=True,
+                    )
+
+                if setup_submitted:
+                    if len(new_code) < config.LOGIN_MIN_LEN:
+                        st.markdown(
+                            f'<div class="ui-banner motion-shake" style="background:#450A0A !important;border-left:4px solid #EF4444 !important;color:#FCA5A5 !important;">'
+                            f"Login code must be at least {config.LOGIN_MIN_LEN} characters long."
+                            f"</div>",
+                            unsafe_allow_html=True,
+                        )
+                    elif new_code != confirm_code:
                         st.markdown(
                             '<div class="ui-banner motion-shake" style="background:#450A0A !important;border-left:4px solid #EF4444 !important;color:#FCA5A5 !important;">'
-                            "❌ Invalid code — authentication denied."
+                            "Login codes do not match."
                             "</div>",
                             unsafe_allow_html=True,
                         )
+                    else:
+                        success = node.set_login_code(new_code)
+                        if success:
+                            _, token = node.authenticate(new_code)
+                            st.session_state["auth"] = {
+                                "hospital": selected_hospital,
+                                "token": token,
+                                "last_active": time.time(),
+                            }
+                            st.session_state["just_logged_in"] = selected_hospital
+                            _play_access_granted_motion(selected_hospital)
+                            st.rerun()
+                        else:
+                            st.error("Failed to set access code. Please try again.")
+            else:
+                with st.form("login_auth_form", clear_on_submit=False):
+                    code = st.text_input(
+                        "Access Code",
+                        type="password",
+                        placeholder="Enter your hospital login code",
+                        key="login_existing_code",
+                    )
+                    login_submitted = st.form_submit_button(
+                        "Sign in securely →",
+                        type="primary",
+                        use_container_width=True,
+                    )
+
+                if login_submitted:
+                    if not code:
+                        st.markdown(
+                            '<div class="ui-banner motion-shake" style="background:#450A0A !important;border-left:4px solid #EF4444 !important;color:#FCA5A5 !important;">'
+                            "Please enter your login code."
+                            "</div>",
+                            unsafe_allow_html=True,
+                        )
+                    else:
+                        is_valid, token = node.authenticate(code)
+                        if is_valid:
+                            st.session_state["auth"] = {
+                                "hospital": selected_hospital,
+                                "token": token,
+                                "last_active": time.time(),
+                            }
+                            st.session_state["just_logged_in"] = selected_hospital
+                            _play_access_granted_motion(selected_hospital)
+                            st.rerun()
+                        else:
+                            st.markdown(
+                                '<div class="ui-banner motion-shake" style="background:#450A0A !important;border-left:4px solid #EF4444 !important;color:#FCA5A5 !important;">'
+                                "❌ Invalid code — authentication denied."
+                                "</div>",
+                                unsafe_allow_html=True,
+                            )
 
     return None
