@@ -1,4 +1,4 @@
-% Main LaTeX file for SAMHITA-AI Mini-Project Report (SIT Tumakuru 2026-27 Format)
+% Main LaTeX file for SAMHITA-AI Mini-Project Report (Strictly aligned to SIT 2026-27 LaTeX Template)
 
 \documentclass[12pt,a4paper,twoside]{report}
 \usepackage{graphicx}
@@ -13,11 +13,13 @@
 \usepackage[export]{adjustbox}
 \usepackage[compact]{titlesec}
 \usepackage{tabularx}
+\usepackage{array}
 \usepackage{layout}
 \usepackage{enumerate}
 \usepackage{enumitem}
 \usepackage{mathtools}
-\usepackage[toc,page]{appendix}
+\usepackage{float}
+\usepackage[toc]{appendix}
 \usepackage[normalem]{ulem}
 \usepackage{booktabs}
 \usepackage{rotating}
@@ -25,6 +27,7 @@
 \usepackage{caption}
 \usepackage{pdflscape}
 \usepackage[english]{babel}
+\usepackage[autostyle, english = american]{csquotes}
 \usepackage{listings}
 \usepackage{xcolor}
 \usepackage{url}
@@ -51,32 +54,41 @@
     showstringspaces=false
 }
 
+\MakeOuterQuote{"}
+
 \setlength{\voffset}{-0.75in}
 \setlength{\headsep}{25pt}
 \setlength{\parindent}{0cm}
 
-\titlespacing{\section}{0pt}{10pt}{4pt}
-\titlespacing{\subsection}{0pt}{8pt}{3pt}
+\titlespacing{\section}{0pt}{0pt}{0pt}
 \counterwithin{figure}{chapter}
+\counterwithin{table}{chapter}
 \numberwithin{equation}{chapter}
 \renewcommand{\baselinestretch}{1.2}
 \renewcommand{\thetable}{\thechapter.\arabic{table}}
 \renewcommand{\footrulewidth}{0.4pt}
-\textheight 245mm \textwidth 160mm \topmargin 15mm \setlength{\oddsidemargin}{.1in}
+\textheight 245mm \textwidth 160mm \topmargin 15mm\setlength{\oddsidemargin}{.1in}
 \evensidemargin .1in
 \titleformat{\chapter}[display]
 {\normalfont\huge\bfseries}{\chaptertitlename\ \thechapter}{0pt}{\Huge}
-\titlespacing*{\chapter}{0pt}{0pt}{12pt}
+\titlespacing*{\chapter}{0pt}{0pt}{0pt}
 \pagestyle{fancy}
 \cfoot{}
-\lhead{{\footnotesize SAMHITA-AI: Federated Privacy-Preserving Clinical Decision Support}}
-\lfoot{Dept. of CSE (AI\&ML), S.I.T., Tumakuru-03}
+\lhead{{\footnotesize Generative Engine Optimization Framework for Privacy-Preserving Healthcare AI}}
+\lfoot{Dept.of CSE, S.I.T.,Tumakuru-03}
 \rfoot{\thepage}
 \rhead{2026-27}
 \linespread{1.5}
+\frenchspacing
 \let\cleardoublepage\clearpage
+\raggedbottom
+\makeatletter
+\setlength{\@fptop}{0pt}
+\makeatother
+\bibliographystyle{unsrt}
 \usepackage{algorithm}
 \usepackage{algpseudocode}
+\usepackage[utf8]{inputenc}
 
 \begin{document}
 \addtocontents{toc}{\protect\thispagestyle{empty}}
@@ -88,13 +100,17 @@
 
 \pagenumbering{roman}
 \input{abstract.tex}
+\begingroup
+\linespread{1.15}\selectfont
 \tableofcontents
 \thispagestyle{empty}
+\pagenumbering{roman}
 \listoffigures
 \addcontentsline{toc}{chapter}{\numberline{}List of Figures}
 
 \listoftables
 \addcontentsline{toc}{chapter}{\numberline{}List of Tables}
+\endgroup
 
 \cleardoublepage
 
@@ -110,5 +126,7 @@
 \input{conclusion.tex}
 \input{bibliography.tex}
 \input{Appendix.tex}
+
+\bibliographystyle{IEEEtran}
 
 \end{document}

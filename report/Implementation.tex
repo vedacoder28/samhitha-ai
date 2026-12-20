@@ -1,25 +1,105 @@
 \chapter{Implementation}
 
-This chapter presents the clinical datasets, machine learning models and hyperparameters, software libraries, cloud deployment architecture, and core project algorithms implemented in SAMHITA-AI.
+The design in Chapter 5 separates local hospital processing from cross-hospital consultation. Here we describe how we implemented those workflows, the mathematical models behind cohort ranking and imaging, the clinical datasets, the four core algorithms, and the evaluation procedure.
 
-\section{Datasets and Knowledge Sources}
+\section{Programming Languages, Technologies and Tools}
 
-SAMHITA-AI integrates multi-institutional clinical cohorts with authoritative open medical corpora:
+We built the backend and machine learning pipelines in Python 3.13, paired with Streamlit and Altair for the six-tab web interface. Local storage uses SQLite for structured clinical cards, login tables, and audit logs, alongside ChromaDB using \texttt{all-MiniLM-L6-v2} embeddings. We picked this model because its 384-dimensional vectors are much smaller than 768- or 1536-dimensional embeddings, which keeps RAM usage low and vector search fast on standard CPUs. Privacy scrubbing relies on regular expressions and spaCy Named Entity Recognition, while peer authentication uses Ed25519 digital signatures and salted Scrypt password hashing. Predictive analytics use scikit-learn, and the offline brain scan screening module runs on NumPy and SciPy. Using Python across every module avoided separate microservices for NLP, OCR, and risk scoring, keeping memory usage low for standard laptops. Streamlit manages form state and charts in one codebase, while Docker packages Python, Tesseract, and spaCy so local runs match the cloud deployment. Table~\ref{tab:impl_toolstack} lists the core tool stack across each layer.
 
-\begin{itemize}[leftmargin=*, itemsep=4pt]
-    \item \textbf{Federated Clinical Dataset (1,051 Seeded Records):} Generated deterministically using guideline-informed clinical profiles across three hospitals---\textbf{Siddaganga Multispeciality Hospital} (351 records), \textbf{MS Ramaiah Hospital} (350 records), and \textbf{BGS Multispeciality Hospital} (350 records). Records span five clinical departments (\textit{Cardiology, Dermatology, Nephrology, Neurology, Oncology}), 50 primary diseases (plus baseline cohorts), structured laboratory vitals (BP, serum creatinine, eGFR, blood glucose), longitudinal treatment timelines, drug effectiveness/contraindications, and a planted Scabies incidence spike in Weeks 51--52 at BGS Hospital to test 2-$\sigma$ epidemic surveillance.
-    \item \textbf{Clinical Concept Taxonomy (\texttt{src/node/dx\_vocab.py}):} A curated dictionary mapping 193 clinical synonyms, ICD/SNOMED concept IDs, comorbidities, and ambiguity triggers across 51+ medical conditions.
-    \item \textbf{NIH MedQuAD Corpus (\texttt{abachaa/MedQuAD}):} Consumer-health clinical question-answering XML repository comprising 16,407 validated QA pairs from NIH/NLM institutes, deduplicated by content-derived \texttt{medquad\_id} hashes and embedded in ChromaDB (\url{https://github.com/abachaa/MedQuAD}).
-    \item \textbf{NCBI PubMed Entrez E-Utilities:} Real-time literature retrieval API with 7-day SQLite/filesystem response caching, rate throttling, and relevance gating (\url{https://eutils.ncbi.nlm.nih.gov/entrez/eutils/}).
-\end{itemize}
-
-\section{Models, Libraries, and Hyperparameters}
-
-\begin{table}[h!]
+\begin{table}[H]
 \centering
-\caption{Model Hyperparameters and Threshold Configuration (\texttt{config.py})}
+\caption{Implementation tool stack across system layers}
+\label{tab:impl_toolstack}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{2.6cm}|>{\raggedright\arraybackslash}p{4.0cm}|>{\raggedright\arraybackslash}p{6.0cm}|>{\centering\arraybackslash}p{1.6cm}|}
+\hline
+\textbf{System Layer} & \textbf{Tool Stack} & \textbf{Implementation Role} & \textbf{Ref.} \\ \hline
+Frontend UI & Streamlit, Altair & Six-tab clinical workbench and interactive risk/outbreak charts & \cite{bib:satyanarayan} \\ \hline
+Storage & SQLite3, ChromaDB & Per-hospital relational tables and 384-d HNSW vector index & \cite{bib:malkov} \\ \hline
+Privacy \& Crypto & spaCy, Regex, Cryptography & Fail-closed PII scrubbing, Scrypt login, and Ed25519 signing & \cite{bib:dernoncourt} \\ \hline
+Document OCR & PyPDF, Pillow, Tesseract OCR & Text and vital sign extraction from uploaded PDFs and images & \cite{bib:smith} \\ \hline
+Predictive ML & scikit-learn, joblib, NumPy & 14-feature Logistic/Ridge models and Grad-CAM brain scan screening & \cite{bib:pedregosa,bib:harris,bib:selvaraju} \\ \hline
+Deployment & Docker, Railway Cloud & Portable container packaging and live HTTPS hosting & \cite{bib:merkel} \\ \hline
+\end{tabular}
+\end{table}
+
+\section{Implementation of Clinical and Imaging Workflows}
+
+When a clinician submits a patient case or uploads a PDF/image lab report, Tesseract OCR and PyPDF extract the text and vitals. The text passes through the three-layer privacy scrubber, converts into a BLUF card, and clears the leak gate before entering the local vector index. During consultation, the router maps the prompt to a clean clinical profile, signs the peer query with Ed25519, gathers peer summaries, fetches PubMed articles and MedQuAD FAQs, and uses Google Gemini with a deterministic fallback to summarize findings.
+
+\newpage
+\subsection{System Models and Mathematical Formulations}
+
+The platform combines five mathematical formulations across cohort matching, peer effectiveness ranking, epidemic surveillance, and medical imaging explainability.
+
+First, for a query profile with comorbidities $C_q$ and age midpoint $a_q$, the similarity $\text{Sim}(q, r)$ against a local shared clinical record $r$ with comorbidities $C_r$ and age midpoint $a_r$ combines weighted Jaccard overlap and normalized age proximity:
+\begin{equation}
+\text{Sim}(q, r) = 0.7 \cdot \frac{|C_q \cap C_r|}{|C_q \cup C_r|} + 0.3 \cdot \max\left(0, \; 1 - \frac{|a_q - a_r|}{50}\right)
+\end{equation}
+
+Second, to avoid ranking a hospital high based on a tiny lucky sample, each peer's positive outcome rate $\hat{p} = k / n$ (for $k$ improved cases out of $n$ matched cases, with $z = 1.96$) is adjusted using the conservative Wilson score lower confidence bound (LCB):
+\begin{equation}
+\text{LCB} = \frac{\hat{p} + \frac{z^2}{2n} - z\sqrt{\frac{\hat{p}(1-\hat{p})}{n} + \frac{z^2}{4n^2}}}{1 + \frac{z^2}{n}}
+\end{equation}
+
+Third, each eligible peer hospital $H_j$ receives a composite rank score $S_j$ weighting mean cohort similarity $\overline{\text{Sim}}_j$, Wilson LCB outcome confidence $\text{LCB}_j$, and normalized cohort volume $V_j = \min(1.0, N_j / 10)$:
+\begin{equation}
+S_j = 0.45 \cdot \overline{\text{Sim}}_j + 0.40 \cdot \text{LCB}_j + 0.15 \cdot V_j
+\end{equation}
+
+Fourth, weekly diagnosis counts $x_t$ for each syndrome are compared against an 8-week moving mean $\mu$ and standard deviation $\sigma$; an outbreak alert triggers whenever:
+\begin{equation}
+x_t > \mu + 2.0\,\sigma \quad \text{and} \quad x_t \ge 3
+\end{equation}
+
+Fifth, in the medical imaging module, a normalized Gaussian Grad-CAM saliency map $H \in [0, 1]^{H \times W}$ is mapped to a Jet color scale $H_{\text{jet}}$ and blended with the corner-scrubbed brain scan $I_{\text{scan}}$ at opacity $\alpha \in [0, 1]$ (default $\alpha = 0.45$):
+\begin{equation}
+I_{\text{overlay}} = \alpha \cdot I_{\text{scan}} + (1 - \alpha) \cdot H_{\text{jet}}
+\end{equation}
+
+\newpage
+\subsection{Medical Imaging AI and Grad-CAM Workflow}
+
+The imaging tab runs an offline, zero-PHI diagnostic screening workflow for Brain CT/MRI slices (Figure~\ref{fig:imaging_pipeline}). Because medical scans often burn patient identifiers into outer corners, the preprocessing step masks the four extreme corner regions ($8\%$ height $\times 35\%$ width) before any inference or display.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.97\textwidth, height=0.32\textheight]{imaging_gradcam_pipeline.png}
+    \caption{Medical imaging AI and Grad-CAM guardrail pipeline}
+    \label{fig:imaging_pipeline}
+\end{figure}
+
+Using pure NumPy and SciPy, the classifier evaluates spatial intensity asymmetry and hyper-density or hypo-density patterns across four classes: \textit{Acute Ischemic Infarction}, \textit{Intracranial Hemorrhage}, \textit{Neoplasm / Lesion}, and \textit{Normal / Non-Pathological}. Regions where normalized activation exceeds $0.65$ receive a red bounding box (\texttt{Target Lock Active}), paired with pharmacotherapy guardrails flagging contraindicated drugs and a downloadable Markdown radiology report. Clinicians can adjust the heatmap blend slider interactively to compare raw brain anatomy against the highlighted region without leaving the screening view. Displaying contraindicated medications alongside safer alternatives helps reduce prescribing errors when urgent stroke or hemorrhage findings appear. Because all image math runs in memory on standard CPU arrays, the workflow finishes in under a second even without a dedicated GPU.
+
+\newpage
+\section{Dataset Details}
+
+SAMHITA-AI uses 1,050 base seeded clinical cases across three hospital nodes---Siddaganga Multispeciality Hospital (350 records), MS Ramaiah Hospital (350 records), and BGS Multispeciality Hospital (350 records)---plus newly submitted test records. As shown in Figure~\ref{fig:dataset_dist}, records cover five clinical departments (Cardiology, Dermatology, Nephrology, Neurology, Oncology) and 50 diseases with lab vitals, treatment histories, and a planted Scabies incidence spike in Weeks 51--52 at BGS Hospital to test 2-$\sigma$ outbreak detection.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.92\textwidth]{dataset_distribution.png}
+    \caption{Departmental distribution of seeded records across 3 nodes}
+    \label{fig:dataset_dist}
+\end{figure}
+
+For public literature grounding, the system indexes the NIH MedQuAD corpus (16,407 validated consumer-health QA pairs, deduplicated by content-derived hashes) inside ChromaDB and queries live NCBI PubMed Entrez E-Utilities with a 7-day cache and relevance gating.
+
+\section{Model Training and Evaluation Methodology}
+
+Figure~\ref{fig:training_protocol} shows the per-hospital training and validation workflow. Each hospital node loads its own local shared BLUF cards, extracts a standardized 14-feature vector covering age bracket, eGFR stage, comorbidity count, vital flags, and prior episode history, and evaluates a Logistic Regression classifier (30-day readmission risk) and a Ridge Regression model (inpatient recovery days) using 5-fold Stratified Cross-Validation without pooling raw features across nodes. Table~\ref{tab:hyperparams} lists the configured parameters across the platform.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.97\textwidth, height=0.28\textheight]{training_eval_protocol.png}
+    \caption{Per-hospital model training and validation workflow}
+    \label{fig:training_protocol}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Model hyperparameters and threshold configuration}
 \label{tab:hyperparams}
-\begin{tabular}{|p{4.2cm}|p{3.8cm}|p{6.5cm}|}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{4.2cm}|>{\raggedright\arraybackslash}p{3.8cm}|>{\raggedright\arraybackslash}p{6.2cm}|}
 \hline
 \textbf{Component / Parameter} & \textbf{Configured Value} & \textbf{Engineering Purpose} \\ \hline
 Vector Embeddings & \texttt{all-MiniLM-L6-v2} (384-d) & Dense semantic cosine search in ChromaDB (Hash fallback) \\ \hline
@@ -29,13 +109,16 @@ Composite Peer Weights & $0.45 / 0.40 / 0.15$ & Similarity ($0.45$), Wilson LCB 
 30-Day Readmission Model & Logistic Regression & Standardized 14-feature pipeline, 5-fold Stratified CV, AUC $\ge 0.60$ \\ \hline
 Recovery Days Model & \texttt{Ridge Regression} & Regularized 14-feature regressor predicting inpatient recovery days \\ \hline
 Outbreak Alert Gate & $\mu + 2.0\sigma$, $n \ge 3$ & Weekly syndrome spike alert over an 8-week lookback window \\ \hline
-CT/MRI Imaging AI & Pure NumPy/SciPy & 4-class brain scan classification + Gaussian Grad-CAM overlay \\ \hline
+CT/MRI Imaging AI & Pure NumPy/SciPy & 4-class brain scan classification and Gaussian Grad-CAM overlay \\ \hline
 \end{tabular}
 \end{table}
 
-\section{Core Project Algorithms}
+\newpage
+\section{Algorithms and Detection Procedure}
 
-\begin{algorithm}[htbp]
+Four core algorithms govern privacy scrubbing, federated peer consultation, local risk and outbreak alerting, and offline brain scan explainability.
+
+\begin{algorithm}[H]
 \caption{Fail-Closed Multi-Layer Privacy Scrubbing and GEO Optimization}
 \label{alg:privacy_geo}
 \begin{algorithmic}[1]
@@ -49,7 +132,7 @@ CT/MRI Imaging AI & Pure NumPy/SciPy & 4-class brain scan classification + Gauss
 \State Run $M_{NER}$ token pass with protected clinical term whitelist to mask residual \texttt{PERSON}, \texttt{GPE}, \texttt{ORG}, and \texttt{DATE} spans
 \State Generalize exact age to decade bracket (e.g., $62 \rightarrow \text{``60--69''}$) and eGFR to CKD stage
 \State Format scrubbed record into BLUF lead + clinical vitals/timeline Markdown tables + section provenance tags
-\State Scan $C_{BLUF}$ via \texttt{leak\_detector} for residual PII or exact ages
+\State Scan $C_{BLUF}$ via leak detector for residual PII or exact ages
 \If{any leak detected}
     \State \texttt{share\_status} $\gets$ \texttt{blocked}
 \Else
@@ -58,7 +141,9 @@ CT/MRI Imaging AI & Pure NumPy/SciPy & 4-class brain scan classification + Gauss
 \end{algorithmic}
 \end{algorithm}
 
-\begin{algorithm}[htbp]
+Algorithm~\ref{alg:privacy_geo} enforces fail-closed privacy protection on every incoming clinical note or uploaded lab report. If the spaCy NER model is unavailable, the record is immediately blocked from sharing. Otherwise, exact identifiers, regular-expression patterns, and NER tokens are masked while keeping drug dosages intact, ages and lab stages are generalized, and the leak detector verifies zero personal data before marking the BLUF card as shareable.
+
+\begin{algorithm}[H]
 \caption{Privacy-Preserving Federated Peer Consultation and Ranking}
 \label{alg:fed_rank}
 \begin{algorithmic}[1]
@@ -81,6 +166,118 @@ CT/MRI Imaging AI & Pure NumPy/SciPy & 4-class brain scan classification + Gauss
 \end{algorithmic}
 \end{algorithm}
 
-\section{Containerization and Real-Time Cloud Deployment}
+Algorithm~\ref{alg:fed_rank} handles cross-hospital consultation without moving patient records. The requesting hospital converts the doctor's question into a normalized profile, signs it with its Ed25519 key, and dispatches it to peer hospitals. Each peer checks the signature, timestamp window, nonce, and hourly quota, withholds any cohort smaller than $k_{\min}$, applies $<3$ cell suppression, and returns only group counts ranked by similarity, Wilson LCB, and volume.
 
-To guarantee deterministic runtime behavior across development laptops and cloud servers, SAMHITA-AI is packaged using a multi-stage \texttt{python:3.13-slim} Docker image (\texttt{Dockerfile}) with \texttt{build-essential}, \texttt{tesseract-ocr}, \texttt{en\_core\_web\_sm}, and pre-seeded node databases (\texttt{/app/seed\_data}) generated during build time so container startup finishes in under two seconds. At runtime, \texttt{docker-entrypoint.sh} binds dynamically to cloud-injected \texttt{\$PORT} environments, maps \texttt{SEED\_NODE\_CODE} across all three hospital credentials, and serves the live HTTPS production portal at \url{https://samhita-ai.up.railway.app}.
+\begin{algorithm}[H]
+\caption{Local Readmission Risk, Recovery Prediction, and 2-$\sigma$ Outbreak Alerting}
+\label{alg:risk_outbreak}
+\begin{algorithmic}[1]
+\Require Local hospital cards $D$, weekly syndrome counts $\{x_{t-8}, \dots, x_t\}$
+\Ensure 30-day risk score $p_{\text{risk}}$, recovery days $\hat{y}_{\text{days}}$, outbreak alerts $A$
+\State Extract 14 standardized clinical features $X$ from $D$
+\State Train Logistic Regression ($p_{\text{risk}}$) and Ridge Regression ($\hat{y}_{\text{days}}$) via 5-fold CV
+\For{each diagnosis concept $d$ in weekly hospital log}
+    \State Compute 8-week baseline mean $\mu_d$ and standard deviation $\sigma_d$
+    \If{$x_{t,d} > \mu_d + 2.0\,\sigma_d$ \textbf{and} $x_{t,d} \ge 3$}
+        \State Append alert $(d, x_{t,d}, \mu_d, \sigma_d)$ to $A$
+    \EndIf
+\EndFor
+\State \Return $p_{\text{risk}}$, $\hat{y}_{\text{days}}$, $A$
+\end{algorithmic}
+\end{algorithm}
+
+Algorithm~\ref{alg:risk_outbreak} handles local predictions and outbreak checks inside each hospital. It pulls 14 patient features from the local cards to train a Logistic Regression model for 30-day readmission and a Ridge Regression model for recovery days using 5-fold cross-validation. At the same time, it checks weekly case counts against the past 8 weeks and raises an alert whenever a condition crosses $\mu + 2.0\sigma$ with at least three cases. Keeping model training inside each hospital means patient features never leave the building while each model still learns from that hospital's own patients. If a model's ROC-AUC drops below 0.60, the app falls back to rule-based checks instead of showing weak predictions.
+
+Separating readmission classification, recovery-day regression, and weekly outbreak surveillance inside Algorithm~\ref{alg:risk_outbreak} keeps each task modular and lightweight on standard hospital hardware. Because 5-fold stratified cross-validation runs directly on the local 14-feature matrix, each hospital's risk weights automatically reflect its own department mix and prescribing patterns. Weekly syndrome counts are aggregated solely from de-identified encounter dates, allowing early detection of unusual diagnosis spikes without exposing individual patient timelines.
+
+\begin{algorithm}[H]
+\caption{Offline Brain CT/MRI Classification, Grad-CAM Overlay, and Drug Guardrails}
+\label{alg:imaging_gradcam}
+\begin{algorithmic}[1]
+\Require Raw brain scan image $I$, blend factor $\alpha \in [0, 1]$
+\Ensure Predicted class $c$, blended overlay $I_{\text{overlay}}$, focal bounding box $B$, drug guardrails $G$
+\State Mask four outer corner boxes ($8\% \times 35\%$) of $I$ to obtain de-identified scan $I_{\text{scan}}$
+\State Compute regional intensity and spatial asymmetry scores to classify $c$ among 4 classes
+\State Generate normalized Gaussian saliency map $H \in [0, 1]^{H \times W}$ for class $c$
+\State Map $H$ to Jet RGB heatmap $H_{\text{jet}}$ and blend $I_{\text{overlay}} \gets \alpha I_{\text{scan}} + (1-\alpha) H_{\text{jet}}$
+\If{$c \neq \text{Normal}$ \textbf{and} $\max(H) > 0.65$}
+    \State Extract bounding box $B$ around $\{H > 0.65\}$ and draw target box on $I_{\text{overlay}}$
+\EndIf
+\State Attach contraindicated and safe regimen guardrails $G$ for class $c$
+\State \Return $c$, $I_{\text{overlay}}$, $B$, $G$
+\end{algorithmic}
+\end{algorithm}
+
+Algorithm~\ref{alg:imaging_gradcam} checks uploaded brain CT or MRI images locally on the hospital machine. First, it blacks out the four outer corners where scan text like patient names usually appears, then checks brightness and left-right differences to classify the scan into one of four classes and build a Grad-CAM heatmap. Whenever a high-activation area stands out, it draws a box around it and lists any drugs that should be avoided for that condition. Because the image never leaves the hospital, patient privacy stays safe even if identifiers were burned onto the original scan. Doctors can also move the blend slider to see the original brain scan and the highlighted area together.
+
+By pairing corner masking with deterministic intensity and left-right asymmetry checks, Algorithm~\ref{alg:imaging_gradcam} avoids heavy neural network weights while remaining transparent to clinicians. The red target bounding box draws immediate attention to the highest-activation tissue zone, while the attached drug guardrail list highlights medications to avoid for that condition. Saving the final assessment as a structured Markdown report lets physicians attach the screening summary directly to local discharge or consultation notes.
+
+\newpage
+\section{Evaluation Procedure}
+
+Each hospital node evaluates readmission risk predictions as a binary classification task using True Positives ($TP$), True Negatives ($TN$), False Positives ($FP$), and False Negatives ($FN$).
+
+\subsection{Accuracy}
+Accuracy measures the proportion of correctly classified patient cases across all evaluated records:
+\begin{equation}
+\text{Accuracy} = \frac{TP + TN}{TP + TN + FP + FN}
+\end{equation}
+
+\subsection{Precision}
+Precision measures the proportion of predicted high-risk readmissions that actually resulted in readmission:
+\begin{equation}
+\text{Precision} = \frac{TP}{TP + FP}
+\end{equation}
+
+\subsection{Recall}
+Recall measures the proportion of actual readmission cases correctly identified by the model:
+\begin{equation}
+\text{Recall} = \frac{TP}{TP + FN}
+\end{equation}
+
+\subsection{F1-Score}
+The F1-score combines precision and recall as their harmonic mean:
+\begin{equation}
+F_1 = 2 \times \frac{\text{Precision} \times \text{Recall}}{\text{Precision} + \text{Recall}}
+\end{equation}
+
+\subsection{False Positive Rate}
+The false positive rate measures the proportion of low-risk cases incorrectly flagged as high risk:
+\begin{equation}
+\text{FPR} = \frac{FP}{FP + TN}
+\end{equation}
+
+\subsection{False Negative Rate}
+The false negative rate measures the proportion of true readmission cases missed by the classifier:
+\begin{equation}
+\text{FNR} = \frac{FN}{FN + TP}
+\end{equation}
+
+\subsection{Receiver Operating Characteristic and AUC}
+The Receiver Operating Characteristic (ROC) curve plots True Positive Rate ($\text{TPR} = TP / (TP + FN)$) against False Positive Rate across classification thresholds, and the Area Under the Curve summarizes overall discrimination:
+\begin{equation}
+\text{AUC} = \int_{0}^{1} \text{TPR}(\text{FPR})\,d(\text{FPR})
+\end{equation}
+Recovery-day predictions from Ridge Regression are evaluated separately using Mean Absolute Error ($\text{MAE} = \frac{1}{n}\sum_{i=1}^{n}|y_i - \hat{y}_i|$).
+
+\section{Privacy and Responsible Use}
+
+Every user prompt is scrubbed before any network call, and no raw patient data is ever sent to Google Gemini or peer hospitals. Login sessions validate against Scrypt hashes with a 180-second lockout after five failed attempts, and every local submission or peer query is written to an audit log. All outputs carry a clinical disclaimer reminding users that final decisions rest with the treating physician.
+
+\section{Implementation Scope}
+
+The complete application is packaged inside a slim Python 3.13 container image with Tesseract OCR, spaCy, and pre-seeded hospital databases built into the image so container startup finishes in under two seconds. At runtime, the startup script binds to the cloud-assigned port, reads hospital passcodes and API keys from environment variables, and serves the live HTTPS portal at \url{https://samhita-ai.up.railway.app}. Table~\ref{tab:deploy_modes} compares this live evaluation deployment against a full real-time multi-hospital rollout. Packaging all runtime dependencies inside one container guarantees that local laptop testing behaves identically to the hosted cloud instance. For a full production rollout across separate hospitals, the same container image is deployed independently inside each hospital's own network behind a private VPN and mutual TLS. Each site simply switches off demo thresholds so strict $k \ge 5$ suppression and external encrypted PostgreSQL backups take effect automatically without rewriting application code.
+
+\begin{table}[H]
+\centering
+\caption{Evaluation cloud vs. real-time hospital production}
+\label{tab:deploy_modes}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{3.4cm}|>{\raggedright\arraybackslash}p{5.2cm}|>{\raggedright\arraybackslash}p{5.6cm}|}
+\hline
+\textbf{Dimension} & \textbf{Live Evaluation (Railway)} & \textbf{Real-Time Hospital Production} \\ \hline
+Node Topology & Single Docker container simulating 3 isolated hospital DBs & One dedicated Docker host inside each hospital's own network \\ \hline
+Privacy Threshold & \texttt{DEMO\_MODE=1} ($k_{\min} = 2$) for live testing & \texttt{DEMO\_MODE=0} ($k_{\min} = 5$, strict suppression) \\ \hline
+Network Transport & Public HTTPS (TLS) via Railway edge proxy & Private WireGuard/Tailscale VPN + Mutual TLS (mTLS) \\ \hline
+Data Persistence & Ephemeral/mounted container volume with auto-seed & External encrypted PostgreSQL + daily volume snapshots \\ \hline
+\end{tabular}
+\end{table}

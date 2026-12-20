@@ -1,46 +1,42 @@
 \chapter{Literature Survey}
 
-This chapter surveys foundational academic and engineering works across four core pillars of SAMHITA-AI: federated healthcare learning, clinical de-identification and statistical disclosure control, retrieval-augmented generative optimization, and explainable clinical predictive modeling.
+Sharing clinical insights across hospitals without exposing patient identities has been studied across federated learning, clinical de-identification, privacy-preserving statistics, retrieval-augmented generation, and explainable imaging. We reviewed fourteen studies across these areas to understand their methods, limitations, and relevance to our system.
 
-\section{Existing Work}
+McMahan et al.~\cite{bib:mcmahan} introduced federated averaging so distributed clients can train a shared model without sending raw data to a central server. While their approach preserves data locality during gradient training, it does not answer point-of-care cohort queries or return structured treatment summaries. Rieke et al.~\cite{bib:rieke} examined federated learning in digital health governance and showed that hospitals require cryptographic request signing, access controls, and clear audit trails before trusting cross-site workflows. Kaissis et al.~\cite{bib:kaissis} further discussed secure, privacy-preserving medical AI and emphasized combining architectural isolation with formal disclosure controls.
 
-\textbf{Federated Learning and Cross-Institutional Clinical Intelligence:}
-McMahan et al.~\cite{bib:mcmahan} introduced Federated Averaging (FedAvg), demonstrating that decentralized edge clients can collaboratively improve predictive models without transmitting raw training records to a central coordinator. Extending this paradigm to healthcare, Rieke et al.~\cite{bib:rieke} analyzed digital health deployment challenges across multi-site hospital networks, highlighting institutional governance, cryptographic provenance, non-IID clinical distributions, and strict audit logging as prerequisites for clinical trust. However, pure gradient-based federated learning does not directly answer point-of-care cohort queries such as identifying effective drug regimens for comorbid presentations across peer centers.
+Removing personal identifiers from free-text clinical notes is an equally important requirement. Dernoncourt et al.~\cite{bib:dernoncourt} showed that neural sequence models catch hidden identifiers better than simple pattern rules alone. Stubbs et al.~\cite{bib:stubbs} evaluated automated clinical de-identification on longitudinal EHR narratives and found that residual names or dates can still slip through if models fail silently. Johnson et al.~\cite{bib:johnson} introduced MIMIC-III and highlighted the practical steps needed to de-identify structured vitals, laboratory results, and clinical notes while keeping medical utility intact.
 
-\textbf{Clinical Note De-Identification and Privacy Control:}
-Dernoncourt et al.~\cite{bib:dernoncourt} showed that neural sequence models and hybrid rule-based Named Entity Recognition (NER) pipelines achieve high recall on Protected Health Information (PHI) in unstructured medical text. Complementarily, Stubbs and Uzuner~\cite{bib:stubbs} established standardized i2b2 annotation guidelines covering patient names, dates, geographic locations, contact records, and institutional identifiers. From a statistical disclosure perspective, Sweeney~\cite{bib:sweeney} formalized $k$-anonymity to prevent linkage attacks via quasi-identifiers (such as age, gender, and locality), while El Emam et al.~\cite{bib:elemam} established small-cell suppression thresholds and conservative statistical reporting rules for biomedical cohort summaries.
+Even after names and IDs are removed, releasing small patient groups can still allow linkage attacks. Sweeney~\cite{bib:sweeney} defined $k$-anonymity so every released record matches at least $k-1$ others on quasi-identifiers such as age group and gender. Dwork~\cite{bib:dwork} formalized differential privacy to bound the information leaked by statistical queries, motivating strict small-cell suppression and conservative reporting bands when sample sizes are small.
 
-\textbf{Retrieval-Augmented Generation and Generative Engine Optimization (GEO):}
-Lewis et al.~\cite{bib:lewis} proposed Retrieval-Augmented Generation (RAG) combining dense vector similarity search with grounded synthesis to reduce hallucination in knowledge-intensive tasks. More recently, Aggarwal et al.~\cite{bib:aggarwal} formalized Generative Engine Optimization (GEO), demonstrating empirically that structured formatting, authoritative citations, inline statistics, and Bottom-Line-Up-Front (BLUF) semantic chunking substantially improve retrieval visibility and factual attribution in generative engines.
+Standard retrieval systems also struggle when clinical notes are split into arbitrary text chunks that break drug-dosage pairs. Aggarwal et al.~\cite{bib:aggarwal} proposed Generative Engine Optimization (GEO) and showed that placing key facts upfront with explicit citations improves retrieval accuracy. Lewis et al.~\cite{bib:lewis} demonstrated that dense vector retrieval reduces unsupported claims in generated answers when grounded in verified documents. Ben Abacha and Demner-Fushman~\cite{bib:medquad} introduced the MedQuAD consumer-health question-answering corpus from NIH/NLM institutes, while Fiorini et al.~\cite{bib:pubmed} described how PubMed retrieval pipelines connect clinicians to peer-reviewed biomedical literature.
 
-\textbf{Medical Imaging Explainability and Clinical Predictive Modeling:}
-Selvaraju et al.~\cite{bib:selvaraju} introduced Gradient-weighted Class Activation Mapping (Grad-CAM) to localize discriminative spatial regions driving diagnostic predictions in convolutional vision pipelines. Combined with calibrated statistical models such as Logistic Regression (for binary 30-day readmission probability) and Ridge Regression (for continuous recovery-day estimation), interpretable clinical decision support improves physician confidence over black-box predictions.
+For local clinical risk modeling and explainable imaging, Steyerberg~\cite{bib:steyerberg} outlined calibration and cross-validation practices for clinical prediction models such as logistic and regularized regression, ensuring honest discrimination metrics before deployment. Finally, Selvaraju et al.~\cite{bib:selvaraju} introduced Grad-CAM to highlight the spatial image regions driving diagnostic predictions, helping clinicians verify visual findings rather than relying on opaque scores. Together, these works motivated a unified lightweight platform that combines fail-closed scrubbing, $k$-anonymity cohort ranking, GEO-structured retrieval, live literature citations, and CPU-friendly Grad-CAM imaging.
 
-\begin{table}[h!]
-\centering
+\section{Summary of Literature Survey}
+
+Table~\ref{tab:lit_survey} summarizes the fourteen studies reviewed above and explains how each relates to our system.
+
+\begin{longtable}{|>{\raggedright\arraybackslash}p{0.8cm}|>{\raggedright\arraybackslash}p{3.4cm}|>{\raggedright\arraybackslash}p{3.6cm}|>{\raggedright\arraybackslash}p{3.4cm}|>{\raggedright\arraybackslash}p{3.0cm}|}
 \caption{Comparative Summary of Literature Reviewed}
-\label{tab:lit_survey}
-\begin{tabular}{|p{3.2cm}|p{4.8cm}|p{6.5cm}|}
+\label{tab:lit_survey}\\
 \hline
-\textbf{Reference} & \textbf{Core Methodology} & \textbf{Key Relevance / Limitation} \\ \hline
-McMahan et al.~\cite{bib:mcmahan} & Decentralized FedAvg training & Preserves raw data locality; lacks structured clinical evidence retrieval. \\ \hline
-Rieke et al.~\cite{bib:rieke} & Federated digital health governance & Identifies auditability and cryptographic trust requirements across hospitals. \\ \hline
-Dernoncourt et al.~\cite{bib:dernoncourt} & Hybrid NER + rules for PHI scrubbing & High de-identification recall; requires fail-closed verification for clinical safety. \\ \hline
-Sweeney~\cite{bib:sweeney} & $k$-anonymity equivalence classes & Prevents quasi-identifier linkage; must pair with small-cell suppression. \\ \hline
-Aggarwal et al.~\cite{bib:aggarwal} & Generative Engine Optimization (GEO) & BLUF layout and citations boost retrieval quality; rarely applied to clinical EHRs. \\ \hline
-Lewis et al.~\cite{bib:lewis} & Dense vector RAG grounding & Reduces hallucination; requires domain relevance gates for clinical safety. \\ \hline
-Selvaraju et al.~\cite{bib:selvaraju} & Grad-CAM visual saliency maps & Explains imaging focus regions; often requires heavy GPU/OpenCV runtimes. \\ \hline
-\end{tabular}
-\end{table}
-
-\section{Identified Research Gaps}
-
-Synthesizing the existing literature reveals five concrete engineering gaps addressed by SAMHITA-AI:
-
-\begin{enumerate}[leftmargin=*, itemsep=4pt]
-    \item \textbf{Absence of Zero-PHI Cohort Ranking Protocols:} Existing federated systems exchange model weights rather than cryptographically verified, privacy-gated cohort evidence summaries ranked by similarity, sample size, and statistical outcome confidence.
-    \item \textbf{Lack of Fail-Closed Multi-Layer Scrubbing + Leak Verification:} Many clinical NLP scripts rely solely on regex rules or silently continue when NER models fail to load, risking accidental leakage of names or exact ages into vector stores.
-    \item \textbf{Unstructured EHR Chunks Degrading Semantic Retrieval:} Raw clinical narratives bury dosage regimens and outcomes deep inside verbose prose; applying BLUF GEO structuring to de-identified clinical records remains under-explored.
-    \item \textbf{Disjoint Evidence Sources:} Clinicians rarely have a unified interface comparing local hospital records, peer hospital cohorts, live PubMed articles, and NIH MedQuAD FAQs side by side with explicit provenance tags.
-    \item \textbf{Heavy Runtime Dependencies in Clinical Imaging AI:} Standard Grad-CAM imaging modules require heavyweight GPU frameworks that complicate portable cloud deployment; lightweight pure NumPy/SciPy diagnostic pipelines enable reproducible containerized deployment.
-\end{enumerate}
+\textbf{No.} & \textbf{Author and Year} & \textbf{Methodology} & \textbf{Contribution / Limitation} & \textbf{Relevance to System} \\ \hline
+\endfirsthead
+\hline
+\textbf{No.} & \textbf{Author and Year} & \textbf{Methodology} & \textbf{Contribution / Limitation} & \textbf{Relevance to System} \\ \hline
+\endhead
+1 & McMahan et al. (2017)~\cite{bib:mcmahan} & Decentralized FedAvg training & Keeps raw data local; lacks cohort query retrieval. & Basis for keeping raw EHRs inside hospital nodes. \\ \hline
+2 & Rieke et al. (2020)~\cite{bib:rieke} & Federated digital health governance & Highlights auditability and trust across hospitals. & Motivates signed queries and audit logs. \\ \hline
+3 & Kaissis et al. (2020)~\cite{bib:kaissis} & Secure medical AI architectures & Combines isolation with privacy controls. & Guides multi-layer node isolation design. \\ \hline
+4 & Dernoncourt et al. (2017)~\cite{bib:dernoncourt} & Hybrid NER and rules for PHI scrubbing & High recall; needs fail-closed checks. & Basis for regex plus spaCy NER scrubber. \\ \hline
+5 & Stubbs et al. (2015)~\cite{bib:stubbs} & Longitudinal EHR de-identification & Identifies risks of silent NER failures. & Motivates fail-closed NER blocking gate. \\ \hline
+6 & Johnson et al. (2016)~\cite{bib:johnson} & Structured clinical EHR de-identification & Preserves clinical vitals and utility. & Guides age bracketing and dosage safety. \\ \hline
+7 & Sweeney (2002)~\cite{bib:sweeney} & $k$-anonymity equivalence classes & Prevents linkage; needs cell suppression. & Basis for $k$-gate and $<3$ cell suppression. \\ \hline
+8 & Dwork (2006)~\cite{bib:dwork} & Differential privacy bounds & Bounds query leakage; strict budgets needed. & Motivates hourly query caps and banding. \\ \hline
+9 & Aggarwal et al. (2024)~\cite{bib:aggarwal} & Generative Engine Optimization (GEO) & Upfront facts boost retrieval quality. & Basis for BLUF clinical card layout. \\ \hline
+10 & Lewis et al. (2020)~\cite{bib:lewis} & Dense vector RAG grounding & Reduces unsupported claims via citations. & Guides ChromaDB retrieval and citation tags. \\ \hline
+11 & Ben Abacha et al. (2019)~\cite{bib:medquad} & NIH MedQuAD medical QA corpus & Validated consumer-health FAQs. & Provides local indexed FAQ grounding. \\ \hline
+12 & Fiorini et al. (2018)~\cite{bib:pubmed} & PubMed literature retrieval & Connects queries to peer-reviewed studies. & Basis for live cached PubMed grounding. \\ \hline
+13 & Steyerberg (2019)~\cite{bib:steyerberg} & Clinical prediction validation & Calibration and CV prevent overfitting. & Guides 5-fold CV on Logistic/Ridge models. \\ \hline
+14 & Selvaraju et al. (2017)~\cite{bib:selvaraju} & Grad-CAM visual saliency maps & Explains imaging focus; heavy GPU cost. & Inspires CPU-friendly Grad-CAM overlays. \\ \hline
+\end{longtable}

@@ -1,0 +1,168 @@
+d Table A.1 summarize the development stages
+and deliverables.
+Figure A.1: SAMHITA-AI 14-week project development timeline
+A.2 Budget Estimation
+SAMHITA-AI was built using open-source Python libraries and community medical knowl-
+edge corpora. Table A.2 lists the budget items and the basis for estimating expenditure.
+54
+
+Generative Engine Optimization Framework for Privacy-Preserving Healthcare AI 2026-27
+Table A.1: Project stages and outputs
+Stage Output
+Problem definition and
+literature survey
+Scope, objectives, fourteen-paper review, and
+evaluation criteria.
+Node isolation and
+cryptography
+Per-hospital SQLite schemas, Scrypt auth, and
+Ed25519 signing.
+Privacy and GEO
+pipeline
+Three-layer PII scrubber, BLUF templates, and leak
+detector.
+Consultation, analytics,
+and imaging
+Ranked peer chat, PubMed/MedQuAD, risk/outbreak
+ML, Grad-CAM, and Rx.
+Testing and cloud
+deployment
+Automated regression suites, container image, and live
+HTTPS portal.
+Table A.2: Project budget items
+Item Basis for estimating expenditure
+Development equipment Existing team laptops used for local coding, testing,
+and Docker builds.
+Open-source software
+stack
+Python, Streamlit, ChromaDB, spaCy, scikit-learn,
+and Tesseract OCR (zero license cost).
+Cloud hosting and APIs Railway cloud hosting and free-tier Gemini, PubMed,
+and MedQuAD API usage.
+Documentation Printing and binding charges for the mini-project
+report and poster.
+Dept.of CSE, S.I.T.,Tumakuru-03 55
+
+Appendix B
+Sustainable Development Goals Ad-
+dressed
+B.1 SDG 3 – Good Health and Well-being
+The project supports SDG 3 by giving doctors fast, evidence-backed decision support at
+the point of care. By combining local patient outcomes, peer hospital statistics, and live
+medical literature alongside 30-day readmission risk alerts, brain scan screening, and drug
+contraindication warnings, clinicians can make safer treatment choices without waiting for
+manual chart reviews.
+B.2 SDG 9 – Industry, Innovation and Infrastructure
+The project supports SDG 9 by demonstrating how hospitals can collaborate through
+lightweight, containerized AI infrastructure without centralizing sensitive databases. Us-
+ing signed peer queries, k-anonymity gates, and structured BLUF formatting establishes
+a practical blueprint for privacy-preserving digital health networks.
+B.3 Social Relevance
+Patients trust hospitals to keep their medical histories private, yet isolated records limit
+what doctors can learn from similar cases elsewhere. Keeping raw data inside each hospital
+while sharing only anonymous group outcomes protects patient dignity and supports
+better care across regional hospitals.
+56
+
+Appendix C
+Self-Assessment of the Project
+C.1 Evidence Against the Objectives
+Table C.1: Project self-assessment
+No. PO and PSO Contribution from the Project Level
+1 Engineering Knowledge Applied federated computing, Ed25519
+cryptography, NLP de-identification,
+Logistic/Ridge regression, and
+Grad-CAM computer vision.
+3
+2 Problem Analysis Analyzed clinical EHR silo constraints,
+PII leakage vectors, and unstructured
+RAG retrieval bottlenecks.
+3
+3 Design and
+Development of
+Solutions
+Designed isolated SQLite/ChromaDB
+hospital nodes, fail-closed GEO
+pipeline, and 6-tab clinical UI.
+3
+4 Conduct Investigations
+of Complex Problems
+Evaluated GEO enrichment and 5-fold
+cross-validated ML models across 1,050
+base federated records.
+3
+5 Modern Tool Usage Utilized Python 3.13, Streamlit,
+ChromaDB, spaCy, scikit-learn,
+Cryptography, Docker, and Railway.
+3
+6 The Engineer and the
+World
+Addressed healthcare accessibility,
+outbreak detection, and clinical safety
+constraints across regional hospitals.
+3
+57
+
+Generative Engine Optimization Framework for Privacy-Preserving Healthcare AI 2026-27
+No. PO and PSO Contribution from the Project Level
+7 Ethics Enforced strict Zero-PHI isolation,
+k-anonymity thresholds, and fail-closed
+privacy guarantees.
+3
+8 Individual and Team
+Work
+Collaboratively designed, integrated,
+tested, and deployed modular
+subsystems across four team members.
+3
+9 Communication Authored technical documentation,
+architecture diagrams, live Railway
+demo, and project report.
+3
+10 Project Management
+and Finance
+Executed iterative 14-week schedule
+cleanly within minimal budget
+constraints.
+2
+11 Life-long Learning Mastered Generative Engine
+Optimization (GEO), federated
+disclosure control, and containerized
+cloud deployment.
+3
+12 PSO1 –
+Computer-Based
+Systems Development
+Built multi-node cryptographic query
+architecture and offline imaging
+inference pipeline.
+3
+13 PSO2 – Software
+Development
+Delivered modular, verified software
+backed by automated unit and security
+tests.
+3
+14 PSO3 – Computer
+Communications &
+Internet Applications
+Implemented signed network query
+protocols, live NCBI/GitHub APIs,
+and HTTPS Railway deployment.
+3
+Levels: Poor = 1, Good = 2, Excellent = 3.
+Dept.of CSE, S.I.T.,Tumakuru-03 58
+
+Appendix D
+Input Details
+D.1 Data Collection and Feature Encoding
+Clinical inputs are captured via Tab 2 (structured medical forms, PDF lab reports, and
+OCR-scanned images) and pre-seeded clinical profiles. Demographic attributes are nor-
+malized into decade age brackets, standardized gender labels, 193 clinical diagnosis con-
+cepts, and 14 numerical features covering age midpoint, gender, eGFR, creatinine, glu-
+cose, systolic blood pressure, comorbidity count, and timeline indicators used by local ML
+models.
+D.2 GitHub Repository and Live Deployment
+• GitHub Repository: https://github.com/vedacoder28/mini22
+• Live Cloud Deployment (Railway): https://samhita-ai.up.railway.app
+59

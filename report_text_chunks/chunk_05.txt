@@ -1,0 +1,328 @@
+ metadata P
+Ensure: De-identified BLUF Markdown CBLU F , share_status∈{ shared, blocked}
+1: if MN ER is unavailable and REQUIRE_NER = True then
+2: return CBLU F←∅ , share_status← blocked ▷ Fail-closed guarantee
+3: end if
+4: Scrub exact identifiers (full name, emergency contact, phone, email, address) from R
+5: Apply dosage-safe regular expressions to redact dates, IDs, and phone patterns while
+preserving drug dosages (e.g., mg, mcg, mmHg)
+6: Run MN ER token pass with protected clinical term whitelist to mask residual PERSON,
+GPE, ORG, and DATE spans
+7: Generalize exact age to decade bracket (e.g., 62→ “60–69”) and eGFR to CKD stage
+8: Format scrubbed record into BLUF lead + clinical vitals/timeline Markdown tables
++ section provenance tags
+9: Scan CBLU F via leak detector for residual PII or exact ages
+10: if any leak detected then
+11: share_status← blocked
+12: else
+13: share_status← shared
+14: end if
+Dept.of CSE, S.I.T.,Tumakuru-03 28
+
+Generative Engine Optimization Framework for Privacy-Preserving Healthcare AI 2026-27
+Algorithm 2 Privacy-Preserving Federated Peer Consultation and Ranking
+Require: Clinician query Q, local hospital H0, peer set {H1, H2}, threshold kmin
+Ensure: Ranked top-2 eligible peer summaries + grounded response
+1: Extract normalized profile π = (dx_concept, age_mid, gender, comorbidities) from Q
+2: Construct ScrubbedQuery qsaf e (Zero-PHI) and sign (qsaf e, t, nonce) using Ed25519
+private key of H0
+3: for each peer hospital Hj∈{ H1, H2} do
+4: Verify Ed25519 signature, replay window (|tnow− t|≤ 60s), nonce uniqueness, and
+hourly quota (≤ 30)
+5: Match local shared cases using disease gate (dx_concept equality) + 0.7·Jaccard+
+0.3· AgeProx
+6: if matching cohort count Nj < k min then
+7: Return GroupSummary(eligible=False) with zero disclosed clinical figures
+8: else
+9: Apply small-cell suppression ( < 3→ “<3”) and Wilson score LCB on positive
+outcome rate
+10: Compute normalized volume Vj = min(1.0, Nj/10)
+11: Compute composite rank score Sj = 0.45· Simj + 0.40· LCBj + 0.15· Vj
+12: end if
+13: end for
+14: Select top 2 eligible peers sorted by descending Sj and merge with Local Cohort,
+PubMed, and MedQuAD evidence
+Dept.of CSE, S.I.T.,Tumakuru-03 29
+
+Generative Engine Optimization Framework for Privacy-Preserving Healthcare AI 2026-27
+Algorithm 3 Local Readmission Risk, Recovery Prediction, and 2- σ Outbreak Alerting
+Require: Local hospital cards D, weekly syndrome counts {xt−8, . . . , xt}
+Ensure: 30-day risk score prisk, recovery days ˆydays, outbreak alerts A
+1: Extract 14 standardized clinical features X from D
+2: Train Logistic Regression ( prisk) and Ridge Regression ( ˆydays) via 5-fold CV
+3: for each diagnosis concept d in weekly hospital log do
+4: Compute 8-week baseline mean µd and standard deviation σd
+5: if xt,d > µ d + 2.0 σd and xt,d≥ 3 then
+6: Append alert (d, xt,d, µd, σd) to A
+7: end if
+8: end for
+9: return prisk, ˆydays, A
+Algorithm 4 Offline Brain CT/MRI Classification, Grad-CAM Overlay, and Drug
+Guardrails
+Require: Raw brain scan image I, blend factor α∈ [0, 1]
+Ensure: Predicted class c, blended overlay Ioverlay, focal bounding box B, drug guardrails
+G
+1: Mask four outer corner boxes ( 8%× 35%) of I to obtain de-identified scan Iscan
+2: Compute regional intensity and spatial asymmetry scores to classify c among 4 classes
+3: Generate normalized Gaussian saliency map H∈ [0, 1]H×W for class c
+4: Map H to Jet RGB heatmap Hjet and blend Ioverlay← αIscan + (1− α)Hjet
+5: if c̸= Normal and max(H) > 0.65 then
+6: Extract bounding box B around{H > 0.65} and draw target box on Ioverlay
+7: end if
+8: Attach contraindicated and safe regimen guardrails G for class c
+9: return c, Ioverlay, B, G
+6.6 Evaluation Procedure
+Each hospital node evaluates readmission risk predictions as a binary classification task
+using True Positives ( T P), True Negatives ( T N), False Positives ( F P), and False Nega-
+tives (F N).
+Dept.of CSE, S.I.T.,Tumakuru-03 30
+
+Generative Engine Optimization Framework for Privacy-Preserving Healthcare AI 2026-27
+6.6.1 Accuracy
+Accuracy measures the proportion of correctly classified patient cases across all evaluated
+records:
+Accuracy = T P + T NT P + T N + F P + F N (6.6)
+6.6.2 Precision
+Precision measures the proportion of predicted high-risk readmissions that actually re-
+sulted in readmission:
+Precision = T PT P + F P (6.7)
+6.6.3 Recall
+Recall measures the proportion of actual readmission cases correctly identified by the
+model:
+Recall = T PT P + F N (6.8)
+6.6.4 F1-Score
+The F1-score combines precision and recall as their harmonic mean:
+F1 = 2× Precision× RecallPrecision + Recall (6.9)
+6.6.5 False Positive Rate
+The false positive rate measures the proportion of low-risk cases incorrectly flagged as
+high risk:
+FPR = F PF P + T N (6.10)
+6.6.6 False Negative Rate
+The false negative rate measures the proportion of true readmission cases missed by the
+classifier:
+FNR = F NF N + T P (6.11)
+6.6.7 Receiver Operating Characteristic and AUC
+The Receiver Operating Characteristic (ROC) curve plots True Positive Rate (TPR =
+T P/(T P +F N)) against False Positive Rate across classification thresholds, and the Area
+Dept.of CSE, S.I.T.,Tumakuru-03 31
+
+Generative Engine Optimization Framework for Privacy-Preserving Healthcare AI 2026-27
+Under the Curve summarizes overall discrimination:
+AUC =
+∫ 1
+0
+TPR(FPR) d(FPR) (6.12)
+Recovery-day predictions from Ridge Regression are evaluated separately using Mean
+Absolute Error (MAE = 1n ∑ni=1|yi− ˆyi|).
+6.7 Privacy and Responsible Use
+Every user prompt is scrubbed before any network call, and no raw patient data is ever
+sent to Google Gemini or peer hospitals. Login sessions validate against Scrypt hashes
+with a 180-second lockout after five failed attempts, and every local submission or peer
+query is written to an audit log. All outputs carry a clinical disclaimer reminding users
+that final decisions rest with the treating physician.
+6.8 Implementation Scope
+The complete application is packaged inside a slim Python 3.13 container image with
+Tesseract OCR, spaCy, and pre-seeded hospital databases built into the image so con-
+tainer startup finishes in under two seconds. At runtime, the startup script binds to the
+cloud-assigned port, reads hospital passcodes and API keys from environment variables,
+and serves the live HTTPS portal at https://samhita-ai.up.railway.app. Table 6.2
+compares this live evaluation deployment against a full real-time multi-hospital rollout.
+Dept.of CSE, S.I.T.,Tumakuru-03 32
+
+Generative Engine Optimization Framework for Privacy-Preserving Healthcare AI 2026-27
+Table 6.2: Evaluation cloud vs. real-time hospital production
+Dimension Live Evaluation
+(Railway)
+Real-Time Hospital
+Production
+Node Topology Single Docker container
+simulating 3 isolated
+hospital DBs
+One dedicated Docker host
+inside each hospital’s own
+network
+Privacy Threshold DEMO_MODE=1 (kmin = 2) for
+live testing
+DEMO_MODE=0 (kmin = 5, strict
+suppression)
+Network
+Transport
+Public HTTPS (TLS) via
+Railway edge proxy
+Private WireGuard/Tailscale
+VPN + Mutual TLS (mTLS)
+Data Persistence Ephemeral/mounted
+container volume with
+auto-seed
+External encrypted
+PostgreSQL + daily volume
+snapshots
+Dept.of CSE, S.I.T.,Tumakuru-03 33
+
+Chapter 7
+Results
+We tested two aspects of the system. First, we ran functional, privacy, and integration test
+cases across authentication, scrubbing, MedQuAD indexing, federated chat, analytics, and
+medical imaging. Second, we measured GEO structuring gains and 5-fold cross-validation
+ML scores across all 1,050 base seeded clinical records.
+7.1 Test Procedures and Test Cases
+Each test case checks a specific requirement from Chapter 4, listing the preconditions,
+steps, expected outcome, and observed behavior.
+7.1.1 Functional Test Cases
+Table 7.1 documents the core functional test cases verified across the six clinical tabs.
+Table 7.1: Functional test cases
+ID FR Test
+Scenario
+Precondition
+and Procedure
+Expected
+Result
+Actual
+Result
+TC01 FR1 Valid
+hospital
+login
+Open portal,
+choose
+Siddaganga
+Hospital, enter
+valid passcode,
+submit.
+Session starts
+and loads
+6-tab
+workspace.
+Authenticated
+cleanly and
+opened main
+dashboard.
+TC02 FR2 Brute-force
+login
+lockout
+Enter wrong
+password 5 times
+in a row for a
+hospital node.
+Login blocks
+for 180
+seconds.
+Account locked
+for 180 s with
+countdown
+notice.
+34
+
+Generative Engine Optimization Framework for Privacy-Preserving Healthcare AI 2026-27
+ID FR Test
+Scenario
+Precondition
+and Procedure
+Expected
+Result
+Actual
+Result
+TC03 FR3 OCR lab
+report
+intake
+Open Patient
+Entry, upload a
+sample PDF or
+scan image, click
+extract.
+OCR parses
+vitals and
+text into form
+fields.
+Lab values
+populated
+accurately into
+entry form.
+TC04 FR4 Multi-layer
+PHI scrub
+Submit clinical
+note containing
+patient name,
+phone, and drug
+dosage.
+Name and
+phone
+redacted;
+dosage
+preserved.
+Personal
+details masked
+while mg
+dosages stayed
+intact.
+TC05 FR5 GEO BLUF
+formatting
+Save scrubbed
+patient record
+and inspect
+Privacy & GEO
+tab.
+Record stored
+in BLUF
+format with
+tags.
+BLUF card
+generated with
+zero leaked
+identifiers.
+TC06 FR6 Federated
+peer query
+Ask consultation
+question for
+Heart Failure in
+Tab 1.
+Eligible peers
+ranked and
+shown with
+k-gate.
+MS Ramaiah
+and BGS
+ranked cleanly
+in peer panel.
+TC07 FR7 PubMed
+and
+MedQuAD
+grounding
+Query clinical
+condition with
+zero matching
+hospital records.
+PubMed
+citation links
+and
+MedQuAD
+F AQs appear.
+Literature
+panel rendered
+PMID links
+without errors.
+TC08 FR8 Local risk
+and
+recovery
+models
+Open Hospital
+Analytics tab
+and inspect
+patient risk
+scores.
+Displays
+readmission
+probability
+and recovery
+days.
+Logistic and
+Ridge
+predictions
+displayed
+cleanly.
+Dept.of CSE, S.I.T.,Tumakuru-03 35
+
+Generative Engine Optimization Framework for Privacy-Preserving Healthcare AI 2026-27
+ID FR Test
+Scenario
+Precondition
+and Proced

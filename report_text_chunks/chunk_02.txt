@@ -1,0 +1,271 @@
+ilent NER
+failures.
+Motivates
+fail-closed NER
+blocking gate.
+6 Johnson et al.
+(2016) [ 6]
+Structured clinical
+EHR
+de-identification
+Preserves clinical
+vitals and utility.
+Guides age
+bracketing and
+dosage safety.
+7 Sweeney (2002) [ 7] k-anonymity
+equivalence classes
+Prevents linkage;
+needs cell
+suppression.
+Basis for k-gate
+and < 3 cell
+suppression.
+8 Dwork (2006) [ 8] Differential privacy
+bounds
+Bounds query
+leakage; strict
+budgets needed.
+Motivates
+hourly query
+caps and
+banding.
+9 Aggarwal et al.
+(2024) [ 9]
+Generative Engine
+Optimization
+(GEO)
+Upfront facts
+boost retrieval
+quality.
+Basis for BLUF
+clinical card
+layout.
+10 Lewis et al.
+(2020) [ 10]
+Dense vector RAG
+grounding
+Reduces
+unsupported
+claims via
+citations.
+Guides
+ChromaDB
+retrieval and
+citation tags.
+11 Ben Abacha et al.
+(2019) [ 11]
+NIH MedQuAD
+medical QA corpus
+Validated
+consumer-health
+F AQs.
+Provides local
+indexed F AQ
+grounding.
+12 Fiorini et al.
+(2018) [ 12]
+PubMed literature
+retrieval
+Connects queries
+to peer-reviewed
+studies.
+Basis for live
+cached PubMed
+grounding.
+Dept.of CSE, S.I.T.,Tumakuru-03 5
+
+Generative Engine Optimization Framework for Privacy-Preserving Healthcare AI 2026-27
+No. Author and
+Year
+Methodology Contribution /
+Limitation
+Relevance to
+System
+13 Steyerberg
+(2019) [ 13]
+Clinical prediction
+validation
+Calibration and
+CV prevent
+overfitting.
+Guides 5-fold
+CV on
+Logistic/Ridge
+models.
+14 Selvaraju et al.
+(2017) [ 14]
+Grad-CAM visual
+saliency maps
+Explains imaging
+focus; heavy GPU
+cost.
+Inspires
+CPU-friendly
+Grad-CAM
+overlays.
+Dept.of CSE, S.I.T.,Tumakuru-03 6
+
+Chapter 3
+Problem Statement and Objectives
+3.1 Problem Statement
+Doctors treating complex patients often need to know how similar cases responded to dif-
+ferent medicines at other hospitals. However, privacy laws and hospital governance rules
+prohibit moving raw patient records into a shared database. Keeping each hospital com-
+pletely isolated leaves clinicians with small local cohorts, while unstructured clinical notes
+cause search tools to miss drug dosages or drop source citations. Our system addresses
+this by keeping raw records inside each hospital, stripping all personal details before in-
+dexing, sharing only anonymous group counts over signed queries, and bringing predictive
+analytics, brain scan screening, and prescription printing into one web application.
+3.2 Objectives
+1. Design an isolated federated hospital node architecture so raw patient records and local
+databases stay strictly inside each hospital boundary.
+2. Develop a fail-closed multi-layer privacy scrubber and Generative Engine Optimization
+pipeline that removes personal identifiers while keeping drug dosages and outcomes
+intact.
+3. Implement privacy-gated peer consultation with signed queries, cohort anonymity
+thresholds, conservative outcome ranking, and live medical literature grounding.
+4. Build local predictive analytics for 30-day readmission risk, recovery duration estima-
+tion, and weekly outbreak detection.
+5. Integrate an offline explainable medical imaging module with Grad-CAM heatmaps,
+drug safety warnings, and printable hospital prescriptions.
+6. Package the complete system in containers with pre-seeded hospital cohorts and deploy
+it live over HTTPS for real-time evaluation.
+7
+
+Chapter 4
+Requirements Specification
+The requirements below describe what happens when a clinician signs in, enters a patient
+record, runs a federated consultation, inspects local analytics, screens a brain scan, or
+prints a prescription. They also specify how the system protects patient privacy in each
+case.
+4.1 Functional and Non-Functional Requirements
+4.1.1 Functional Requirements
+Table 4.1 lists the core services the system provides and the behavior clinicians can expect
+from each service.
+Table 4.1: Functional requirements
+ID Requirement
+FR1 The system shall authenticate each clinician against their selected
+hospital node using salted Scrypt password verification and issue an
+active session token.
+FR2 The system shall lock login for a hospital after five consecutive failed
+password attempts for 180 seconds.
+FR3 The system shall accept structured patient entries as well as uploaded
+PDF or image lab reports and parse clinical vitals using OCR.
+FR4 The system shall scrub every clinical note through exact identifier
+stripping, dosage-safe regular expressions, and spaCy Named Entity
+Recognition before indexing.
+FR5 The system shall structure de-identified records into
+Bottom-Line-Up-Front (BLUF) Markdown cards and run a post-scrub
+leak detector.
+8
+
+Generative Engine Optimization Framework for Privacy-Preserving Healthcare AI 2026-27
+ID Requirement
+FR6 The system shall broadcast signed peer queries across collaborating
+hospital nodes and rank eligible peers by similarity, Wilson lower
+confidence bound, and cohort volume.
+FR7 The system shall query live NCBI PubMed literature and indexed NIH
+MedQuAD F AQs and display local, peer, and public evidence in three
+side-by-side panels.
+FR8 The system shall train per-hospital Logistic Regression and Ridge
+Regression models to estimate 30-day readmission risk and inpatient
+recovery days.
+FR9 The system shall monitor weekly diagnosis counts over an 8-week
+window and raise an outbreak alert when a condition exceeds two
+standard deviations above its baseline.
+FR10 The system shall screen uploaded brain CT/MRI scans across four
+classes, generate Grad-CAM overlay heatmaps with drug guardrails,
+and export printable A4 prescriptions.
+4.1.2 Non-Functional Requirements
+Table 4.2 defines the quality, privacy, and security requirements governing system oper-
+ation.
+Table 4.2: Non-functional requirements
+ID Quality
+attribute
+Requirement
+NFR1 Node Isolation Central orchestration and user interface modules
+shall never read another hospital’s local database
+directly.
+NFR2 Fail-Closed
+Privacy
+If the NER model fails to load or the leak detector
+flags residual personal identifiers, record sharing
+shall be blocked automatically.
+Dept.of CSE, S.I.T.,Tumakuru-03 9
+
+Generative Engine Optimization Framework for Privacy-Preserving Healthcare AI 2026-27
+ID Quality
+attribute
+Requirement
+NFR3 Cryptographic
+Trust
+Every peer request shall carry a valid Ed25519
+signature within a 60-second timestamp window
+and a unique nonce, capped at 30 queries per hour.
+NFR4 Differential
+Disclosure
+Peer hospitals shall withhold cohort statistics below
+the minimum anonymity threshold ( k≥ 5 standard,
+k = 2 Demo Mode) and suppress cell counts below
+3.
+NFR5 Responsiveness Hospital statistics, embedding models, and PubMed
+responses (7-day cache) shall be cached so
+interactive tab navigation stays fast.
+NFR6 Portability The application shall package cleanly inside a
+container with pre-seeded cohorts and bind
+dynamically to cloud-assigned ports.
+4.2 Hardware and Software Requirements
+4.2.1 Hardware Requirements
+Because the prototype uses lightweight linear predictors, local ONNX sentence embed-
+dings, and pure NumPy image processing instead of heavy deep neural network training,
+it does not require a dedicated GPU. A standard dual-core ARM64 or x86_64 workstation
+can run all three isolated hospital nodes, the web interface, and the local vector search
+smoothly. At least 4 GB of RAM is needed to hold the ChromaDB index, the spaCy
+named-entity recognition model, and the container runtime in memory, while 8 GB gives
+comfortable headroom during concurrent peer consultations and PDF ingestion. Around
+5 GB of free disk space accommodates the Docker image layers, per-hospital SQLite
+databases, MedQuAD vector store, and immutable audit logs, alongside a broadband
+connection for live PubMed lookups and optional Gemini synthesis. Table 4.3 lists the
+hardware and network connectivity needed to run the prototype on a local workstation
+or cloud container.
+Dept.of CSE, S.I.T.,Tumakuru-03 10
+
+Generative Engine Optimization Framework for Privacy-Preserving Healthcare AI 2026-27
+Table 4.3: Hardware and connectivity requirements
+Component Requirement and purpose
+Processor Dual-core ARM64 or x86_64 CPU capable of running the
+web interface, ONNX MiniLM embeddings, and scikit-learn
+models.
+Memory (RAM) 4 GB minimum (8 GB recommended) for the vector index,
+spaCy NLP model, and container runtime.
+Storage 5 GB free disk space for container layers, per-hospital SQLite
+databases, the MedQuAD vector index, and audit logs.
+Connectivity Broadband internet connection for live NCBI PubMed
+lookups, Gemini API synthesis, and cloud hosting.
+4.2.2 Software Requirements
+The software stack is built around Python 3.13 so that data ingestion, privacy scrubbing,
+federated networking, and predictive modeling share one maintainable codebase. Stream-
+lit serves the six-tab clinical workbench, while SQLite stores each hospital’s records, cre-
+dentials, and audit logs in separate database files and ChromaDB handles semantic vector
+retrieval over public medical guidelines. For document and scan processing, spaCy and
+regular expressions redact personal identifiers, PyPDF and Tesseract OCR extract text
+from uploaded lab reports, and scikit-learn along with NumPy and SciPy power readmis-
+sion prediction, recovery estimation, and brain scan heatmaps. Everything is packaged
+inside a slim Docker container for consistent deployment on either a local machine or
+Railway cloud hosting. Table 4.4 lists the software stack and core libraries used to build
+and run the application.
+Dept.of CSE, S.I.T.,Tumakuru-03 11
+
+Generative Engine Optimization Framework for Privacy-Preserving Healthcare AI 2026-27
+Table 4.4: Software requirements and toolchain
+Software Version or
+requirement
+Usage
+Python 3.13 Primary backend and ML runtime
+Streamlit & Altair streamlit>=1.36,
+altair>=5.0
+Six-tab clinical web interface and
+charts
+ChromaDB chromadb>=0.5,<1.0 384-d semantic vector index and
+MedQuAD sto

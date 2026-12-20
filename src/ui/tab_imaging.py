@@ -88,34 +88,12 @@ def _render_gradcam_interactive_fragment(res: dict[str, Any]) -> None:
             st.image(dynamic_overlay, use_container_width=True, caption="Target Hotspot & Bounding Box")
 
 
+from src.ui.styles import configure_chart as _base_configure_chart
+
+
 def _configure_dark_chart(chart: Any, height: int = 180) -> Any:
-    """Apply SAMHITA-AI dark mode theme to Altair charts."""
-    return (
-        chart.properties(height=height)
-        .configure_view(stroke=None, fill="#0F172A")
-        .configure_axis(
-            labelColor="#94A3B8",
-            titleColor="#F1F5F9",
-            gridColor="#334155",
-            domainColor="#475569",
-            tickColor="#475569",
-            labelFontSize=11,
-            titleFontSize=12,
-        )
-        .configure_legend(
-            labelColor="#CBD5E1",
-            titleColor="#F1F5F9",
-            fillColor="#1E293B",
-            strokeColor="#334155",
-            padding=8,
-            cornerRadius=6,
-        )
-        .configure_title(
-            color="#F8FAFC",
-            fontSize=13,
-            fontWeight="bold",
-        )
-    )
+    """Apply active SAMHITA-AI dark/light theme to Altair charts."""
+    return _base_configure_chart(chart, height=height)
 
 
 def render_tab_imaging(hospital: str) -> None:

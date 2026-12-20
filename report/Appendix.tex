@@ -4,78 +4,68 @@
 
 \section{Project Timeline}
 
-The mini-project spanned 14 weeks across six agile phases covering literature survey, cryptographic node architecture, fail-closed privacy/GEO implementation, federated literature consultation, ML analytics/imaging/Rx modules, and containerized Railway cloud deployment, as illustrated in Figure~\ref{fig:project-timeline}.
+The mini-project spanned 14 weeks across five incremental phases covering literature survey, isolated node authentication, fail-closed privacy scrubbing and GEO formatting, federated literature consultation, predictive analytics and Grad-CAM imaging, and live Railway cloud deployment. Figure~\ref{fig:project-timeline} and Table~\ref{tab:proj-stages} summarize the development stages and deliverables.
 
 \begin{figure}[htbp]
     \centering
-    \includegraphics[width=\textwidth]{timeline.png}
-    \caption{SAMHITA-AI 14-Week Project Development Timeline}
+    \includegraphics[width=1.00\textwidth, height=0.38\textheight]{timeline.png}
+    \caption{SAMHITA-AI 14-week project development timeline}
     \label{fig:project-timeline}
 \end{figure}
 
-\section{Budget Estimation}
-
-SAMHITA-AI was engineered entirely using open-source Python frameworks, community clinical knowledge datasets, and cloud trial infrastructure, keeping monetary deployment costs zero.
-
 \begin{table}[htbp]
 \centering
-\caption{Estimated Project Budget}
-\begin{tabular}{|c|p{9.2cm}|r|}
+\caption{Project stages and outputs}
+\label{tab:proj-stages}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{4.4cm}|>{\raggedright\arraybackslash}p{10.0cm}|}
 \hline
-\textbf{SL.No} & \textbf{Item Description} & \textbf{Cost (INR)} \\ \hline
-1 & Hardware (Existing Team Laptops) & 0 \\ \hline
-2 & Open-Source Software (Python, Streamlit, ChromaDB, spaCy, Docker) & 0 \\ \hline
-3 & Cloud Deployment \& Literature APIs (Railway Trial, PubMed, MedQuAD) & 0 \\ \hline
-\multicolumn{2}{|r|}{\textbf{Total}} & \textbf{0} \\ \hline
+\textbf{Stage} & \textbf{Output} \\ \hline
+Problem definition and literature survey & Scope, objectives, fourteen-paper review, and evaluation criteria. \\ \hline
+Node isolation and cryptography & Per-hospital SQLite schemas, Scrypt auth, and Ed25519 signing. \\ \hline
+Privacy and GEO pipeline & Three-layer PII scrubber, BLUF templates, and leak detector. \\ \hline
+Consultation, analytics, and imaging & Ranked peer chat, PubMed/MedQuAD, risk/outbreak ML, Grad-CAM, and Rx. \\ \hline
+Testing and cloud deployment & Automated regression suites, container image, and live HTTPS portal. \\ \hline
 \end{tabular}
 \end{table}
 
-\chapter{Sustainable Development Goals (SDGs) Addressed}
+\section{Budget Estimation}
 
-The alignment of SAMHITA-AI with United Nations Sustainable Development Goals (SDGs) is evaluated in Table~\ref{tab:sdg-impact}.
+SAMHITA-AI was built using open-source Python libraries and community medical knowledge corpora. Table~\ref{tab:budget-items} lists the budget items and the basis for estimating expenditure.
 
 \begin{table}[htbp]
-    \centering
-    \caption{SDG Impact Evaluation}
-    \label{tab:sdg-impact}
-    \begin{tabular}{|p{10.5cm}|c|}
-        \hline
-        \textbf{Sustainable Development Goal} & \textbf{Level} \\ \hline
-        No Poverty & 1 \\ \hline
-        Zero Hunger & 1 \\ \hline
-        Good Health and Well-being & 3 \\ \hline
-        Quality Education & 2 \\ \hline
-        Gender Equality & 1 \\ \hline
-        Clean Water and Sanitation & 1 \\ \hline
-        Affordable and Clean Energy & 1 \\ \hline
-        Decent Work and Economic Growth & 2 \\ \hline
-        Industry, Innovation and Infrastructure & 3 \\ \hline
-        Reduced Inequalities & 2 \\ \hline
-        Sustainable Cities and Communities & 2 \\ \hline
-        Responsible Consumption and Production & 1 \\ \hline
-        Climate Action & 1 \\ \hline
-        Life Below Water & 1 \\ \hline
-        Life on Land & 1 \\ \hline
-        Peace, Justice and Strong Institutions & 3 \\ \hline
-        Partnerships for the Goals & 3 \\ \hline
-    \end{tabular}
+\centering
+\caption{Project budget items}
+\label{tab:budget-items}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{4.4cm}|>{\raggedright\arraybackslash}p{10.0cm}|}
+\hline
+\textbf{Item} & \textbf{Basis for estimating expenditure} \\ \hline
+Development equipment & Existing team laptops used for local coding, testing, and Docker builds. \\ \hline
+Open-source software stack & Python, Streamlit, ChromaDB, spaCy, scikit-learn, and Tesseract OCR (zero license cost). \\ \hline
+Cloud hosting and APIs & Railway cloud hosting and free-tier Gemini, PubMed, and MedQuAD API usage. \\ \hline
+Documentation & Printing and binding charges for the mini-project report and poster. \\ \hline
+\end{tabular}
 \end{table}
 
-\noindent\textbf{Levels:} Poor = 1, Good = 2, Excellent = 3.
+\chapter{Sustainable Development Goals Addressed}
 
-\section{SDGs with the Highest Contribution}
+\section{SDG 3 -- Good Health and Well-being}
 
-\begin{itemize}[leftmargin=*, itemsep=4pt]
-    \item \textbf{SDG 3 (Good Health and Well-being --- Level 3):} Directly improves evidence-based clinical decision-making, 30-day readmission risk screening, acute CT/MRI stroke triage, and contraindication-safe prescribing.
-    \item \textbf{SDG 9 (Industry, Innovation and Infrastructure --- Level 3):} Advances decentralized healthcare AI infrastructure through Ed25519 federation, BLUF Generative Engine Optimization, and portable Docker cloud packaging.
-    \item \textbf{SDG 16 (Peace, Justice and Strong Institutions --- Level 3):} Strengthens institutional data governance via fail-closed PII scrubbing, differential disclosure gates, and tamper-evident audit logging.
-    \item \textbf{SDG 17 (Partnerships for the Goals --- Level 3):} Enables safe inter-hospital knowledge collaboration across institutions without centralizing private patient records.
-\end{itemize}
+The project supports SDG 3 by giving doctors fast, evidence-backed decision support at the point of care. By combining local patient outcomes, peer hospital statistics, and live medical literature alongside 30-day readmission risk alerts, brain scan screening, and drug contraindication warnings, clinicians can make safer treatment choices without waiting for manual chart reviews.
+
+\section{SDG 9 -- Industry, Innovation and Infrastructure}
+
+The project supports SDG 9 by demonstrating how hospitals can collaborate through lightweight, containerized AI infrastructure without centralizing sensitive databases. Using signed peer queries, $k$-anonymity gates, and structured BLUF formatting establishes a practical blueprint for privacy-preserving digital health networks.
+
+\section{Social Relevance}
+
+Patients trust hospitals to keep their medical histories private, yet isolated records limit what doctors can learn from similar cases elsewhere. Keeping raw data inside each hospital while sharing only anonymous group outcomes protects patient dignity and supports better care across regional hospitals.
 
 \chapter{Self-Assessment of the Project}
 
-\begin{longtable}{|c|p{4.8cm}|p{7.4cm}|c|}
-    \caption{Self-Assessment of Project Outcomes}
+\section{Evidence Against the Objectives}
+
+\begin{longtable}{|c|>{\raggedright\arraybackslash}p{4.4cm}|>{\raggedright\arraybackslash}p{7.2cm}|c|}
+    \caption{Project self-assessment}
     \label{tab:self-assessment}\\
     \hline
     \textbf{No.} & \textbf{PO and PSO} & \textbf{Contribution from the Project} & \textbf{Level} \\
@@ -88,26 +78,26 @@ The alignment of SAMHITA-AI with United Nations Sustainable Development Goals (S
     1 & Engineering Knowledge & Applied federated computing, Ed25519 cryptography, NLP de-identification, Logistic/Ridge regression, and Grad-CAM computer vision. & 3 \\ \hline
     2 & Problem Analysis & Analyzed clinical EHR silo constraints, PII leakage vectors, and unstructured RAG retrieval bottlenecks. & 3 \\ \hline
     3 & Design and Development of Solutions & Designed isolated SQLite/ChromaDB hospital nodes, fail-closed GEO pipeline, and 6-tab clinical UI. & 3 \\ \hline
-    4 & Conduct Investigations of Complex Problems & Evaluated GEO enrichment and 5-fold cross-validated ML models across 1,051 federated records. & 3 \\ \hline
+    4 & Conduct Investigations of Complex Problems & Evaluated GEO enrichment and 5-fold cross-validated ML models across 1,050 base federated records. & 3 \\ \hline
     5 & Modern Tool Usage & Utilized Python 3.13, Streamlit, ChromaDB, spaCy, scikit-learn, Cryptography, Docker, and Railway. & 3 \\ \hline
     6 & The Engineer and the World & Addressed healthcare accessibility, outbreak detection, and clinical safety constraints across regional hospitals. & 3 \\ \hline
     7 & Ethics & Enforced strict Zero-PHI isolation, $k$-anonymity thresholds, and fail-closed privacy guarantees. & 3 \\ \hline
     8 & Individual and Team Work & Collaboratively designed, integrated, tested, and deployed modular subsystems across four team members. & 3 \\ \hline
     9 & Communication & Authored technical documentation, architecture diagrams, live Railway demo, and project report. & 3 \\ \hline
-    10 & Project Management and Finance & Executed iterative 14-week schedule cleanly within zero monetary budget constraints. & 2 \\ \hline
+    10 & Project Management and Finance & Executed iterative 14-week schedule cleanly within minimal budget constraints. & 2 \\ \hline
     11 & Life-long Learning & Mastered Generative Engine Optimization (GEO), federated disclosure control, and containerized cloud deployment. & 3 \\ \hline
     12 & PSO1 -- Computer-Based Systems Development & Built multi-node cryptographic query architecture and offline imaging inference pipeline. & 3 \\ \hline
-    13 & PSO2 -- Software Development & Delivered modular, AST-verified software backed by 200+ automated unit and security tests. & 3 \\ \hline
+    13 & PSO2 -- Software Development & Delivered modular, verified software backed by automated unit and security tests. & 3 \\ \hline
     14 & PSO3 -- Computer Communications \& Internet Applications & Implemented signed network query protocols, live NCBI/GitHub APIs, and HTTPS Railway deployment. & 3 \\ \hline
 \end{longtable}
 
 \noindent\textbf{Levels:} Poor = 1, Good = 2, Excellent = 3.
 
-\chapter{Input Details and Repository}
+\chapter{Input Details}
 
 \section{Data Collection and Feature Encoding}
 
-Clinical inputs are captured via Tab 2 (structured medical forms, PDF lab reports, and OCR-scanned images) and pre-seeded deterministic clinical profiles. Demographic attributes are normalized into decade age brackets (\texttt{age\_bracket}), standardized gender labels, 193 clinical diagnosis concepts (\texttt{dx\_vocab.py}), and 14 numerical features (\texttt{age\_mid}, \texttt{gender\_male}, \texttt{egfr}, \texttt{creatinine}, \texttt{glucose}, \texttt{bp\_systolic}, \texttt{comorbidity\_count}, and comorbidity/timeline indicators) used by local ML models.
+Clinical inputs are captured via Tab 2 (structured medical forms, PDF lab reports, and OCR-scanned images) and pre-seeded clinical profiles. Demographic attributes are normalized into decade age brackets, standardized gender labels, 193 clinical diagnosis concepts, and 14 numerical features covering age midpoint, gender, eGFR, creatinine, glucose, systolic blood pressure, comorbidity count, and timeline indicators used by local ML models.
 
 \section{GitHub Repository and Live Deployment}
 

@@ -1,16 +1,23 @@
 \chapter{Conclusion \& Future Enhancements}
 
-\section{Conclusion}
+\section{Summary}
 
-\textbf{SAMHITA-AI} successfully demonstrates that multi-hospital clinical decision support can operate collaboratively, accurately, and in real time without compromising patient privacy or institutional data custody. By isolating raw clinical storage inside cryptographically authenticated hospital nodes and restricting inter-hospital communication to Ed25519-signed \texttt{ScrubbedQuery} requests and differentially disclosed statistical cohorts, the platform prevents direct PHI exposure and small-cell subtraction attacks. Pairing this privacy boundary with Bottom-Line-Up-Front (BLUF) Generative Engine Optimization significantly enriches structured clinical retrieval across 1,051 federated patient records while grounding clinician recommendations in live NCBI PubMed and NIH MedQuAD evidence. Complemented by per-node predictive risk/recovery analytics, offline explainable CT/MRI imaging with Grad-CAM overlays, printable A4 prescriptions, and containerized cloud deployment on Railway HTTPS, SAMHITA-AI provides a complete, reproducible clinical engineering solution.
+We built and deployed SAMHITA-AI so clinicians can consult across multiple hospitals without moving raw patient records out of any hospital. Each node keeps its own SQLite database and vector store behind Scrypt login checks with a 180-second lockout after five failed attempts, while peer queries use Ed25519 signatures, replay nonces, and $k$-anonymity with small-cell suppression. Formatting de-identified records in BLUF Markdown kept drug dosages intact and raised semantic provenance tags from 2.17 to 18.56 per record across 1,050 base cases alongside live PubMed and MedQuAD citations. Across the three isolated nodes, 5-fold cross-validation achieved a mean 30-day readmission AUC of 0.658 and a mean recovery error of 13.1 days without pooling raw patient features. Automated test suites verified zero-PHI scrubbing, MedQuAD deduplication (10/10 passing), federated chat synthesis (7/7 passing), and analytics safety (9/9 passing). Together with offline CT/MRI Grad-CAM screening, printable A4 prescriptions, and container deployment on Railway HTTPS, the system works reliably end to end.
 
-\section{Future Enhancements}
+\section{Limitations}
 
-Several enhancements are planned to extend the clinical depth and production scale of SAMHITA-AI:
-
-\begin{itemize}[leftmargin=*, itemsep=5pt]
-    \item \textbf{HL7 FHIR R4 Interoperability Adapters:} Integrate native HL7 FHIR REST connectors so live hospital EHR deployments can stream standardized \texttt{Patient}, \texttt{Condition}, \texttt{Observation}, and \texttt{MedicationRequest} resources directly into local nodes.
-    \item \textbf{Differentially Private Federated Gradient Aggregation (DP-FedAvg):} Combine cohort statistical consultation with formal $(\epsilon, \delta)$-differentially private federated model weight updates across hospital nodes to improve readmission AUC on rare diseases.
-    \item \textbf{Expanded Multi-Modality Deep Vision Backbones:} Upgrade the offline imaging engine with quantized Vision Transformer / DenseNet ONNX models covering Chest X-Ray pneumonia/tuberculosis screening and diabetic retinopathy fundus grading alongside brain CT/MRI.
-    \item \textbf{Role-Based Access Control (RBAC) \& Persistent Distributed Volumes:} Add fine-grained clinician/pharmacist/auditor roles paired with encrypted cloud volume backups and multi-region node discovery.
+\begin{itemize}[leftmargin=*, itemsep=4pt]
+    \item The current evaluation relies on 1,050 synthetic clinical records across 50 diseases rather than live hospital EHR feeds.
+    \item In the live Railway evaluation deployment, all three hospital nodes run inside one container with Demo Mode ($k_{\min} = 2$) enabled for convenient demonstration.
+    \item The offline brain scan classifier uses deterministic spatial and intensity rules across four conditions rather than a large hospital-trained PACS model.
+    \item Local hospital records are stored in file-based SQLite databases, which should be replaced by an external database for high-concurrency multi-user production.
 \end{itemize}
+
+\section{Future Scope}
+
+\begin{enumerate}[leftmargin=*, itemsep=4pt]
+    \item Deploy one dedicated Docker container inside each participating hospital connected over a WireGuard or Tailscale private VPN with Mutual TLS (mTLS) and \texttt{DEMO\_MODE=0} ($k_{\min} = 5$).
+    \item Add HL7 FHIR R4 REST connectors so live hospital EHR systems can stream standardized patient, observation, and medication resources directly into local nodes.
+    \item Migrate local node storage from SQLite to encrypted PostgreSQL with automated daily snapshots and role-based access control for doctors, pharmacists, and auditors.
+    \item Expand the offline imaging module with quantized ONNX vision models for Chest X-Ray screening and diabetic retinopathy grading connected to hospital PACS storage.
+\end{enumerate}

@@ -1,0 +1,251 @@
+re
+spaCy spacy>=3.7,<4.0 Named Entity Recognition for PHI
+scrubbing
+scikit-learn,
+NumPy, SciPy
+sklearn>=1.4,
+scipy>=1.11
+Readmission risk, recovery regression,
+and Grad-CAM imaging
+Cryptography cryptography>=42 Ed25519 query signing and
+verification
+SQLite3 Built-in Per-hospital cards, auth, sessions,
+and audit logs
+PyPDF, Pillow,
+Tesseract OCR
+pypdf>=4.0,
+pytesseract>=0.3.10
+Text and lab vital extraction from
+PDFs and images
+Docker & Railway Docker 29.x / Cloud
+HTTPS
+Container packaging and live cloud
+deployment
+Dept.of CSE, S.I.T.,Tumakuru-03 12
+
+Chapter 5
+System Design and Methodology
+A clinician can use this application in two primary workflows: submitting a patient record
+or lab report for local storage, or asking a clinical question across the hospital network.
+The diagrams in this chapter trace how each request moves from the browser through
+privacy scrubbing, cryptographic verification, and evidence synthesis.
+5.1 System Architecture
+Figure 5.1 shows how the Streamlit web interface interacts with the central orchestra-
+tor, literature grounder, imaging engine, and isolated hospital nodes. Each of the three
+participating hospitals—Siddaganga Multispeciality Hospital, MS Ramaiah Hospital, and
+BGS Multispeciality Hospital—owns its own SQLite database, vector store, login creden-
+tials, Ed25519 keypair, and local prediction models. No cross-hospital database reads are
+allowed.
+Figure 5.1: System architecture with database details of the proposed system
+5.1.1 High-Level Design: Architectural Layers
+The application separates responsibilities across four horizontal layers. At the presenta-
+tion layer, the Streamlit workspace provides six clinical tabs covering consultation chat,
+13
+
+Generative Engine Optimization Framework for Privacy-Preserving Healthcare AI 2026-27
+patient intake, privacy and GEO inspection, hospital analytics, medical imaging screen-
+ing, and printable prescriptions. Beneath it, the central orchestration layer cleans in-
+coming doctor prompts, extracts normalized clinical profiles such as diagnosis concept,
+age bracket, gender, and comorbidities, sends signed queries to peer nodes, ranks peer
+responses, and retrieves public literature from NCBI PubMed and NIH MedQuAD.
+Inside each hospital boundary, the privacy and imaging layer strips personal identifiers
+during patient entry, builds Bottom-Line-Up-Front (BLUF) summaries, verifies zero leak-
+age, and runs offline brain scan classification with Grad-CAM heatmaps. At the base,
+the federated hospital node layer handles login session checks, Ed25519 signature veri-
+fication, replay-nonce tracking, hourly query budgets, differential disclosure gates, local
+model inference, and audit logging.
+5.2 Data Flow Diagrams
+The two data flow diagrams answer different questions. The Level 0 diagram shows what a
+clinician sends to the application and what comes back, while the Level 1 diagram follows
+the clinical data through the internal scrubbing, storage, and peer-query processes.
+5.2.1 Level 0 Context Diagram
+Figure 5.2: Level 0 data flow diagram
+At Level 0 (Figure 5.2), the entire system appears as one central process. The clinician
+supplies a clinical query, patient form, lab PDF, or brain scan, and receives grounded
+evidence, risk scores, or imaging overlays in return. When external peers are needed, only
+signed scrubbed queries leave the hospital and only k-gated group counts return.
+Dept.of CSE, S.I.T.,Tumakuru-03 14
+
+Generative Engine Optimization Framework for Privacy-Preserving Healthcare AI 2026-27
+5.2.2 Level 1 Data Flow Diagram
+Figure 5.3: Level 1 data flow diagram
+Figure 5.3 traces data from authentication and privacy scrubbing to peer querying and
+evidence synthesis. Data store D1 holds each hospital’s isolated SQLite database and local
+vector vault, while D2 holds the indexed MedQuAD store and cached PubMed abstracts.
+Table 5.1 summarizes each process in the Level 1 diagram.
+Table 5.1: Processes in the Level 1 data flow diagram
+ID Process Input Output
+1 Authenticate &
+Validate
+Hospital passcode and
+form or scan upload
+Verified session token and
+validated clinical input
+2 Scrub PII &
+BLUF Format
+Raw clinical narrative and
+extracted OCR text
+Zero-PHI BLUF
+Markdown card or
+blocked notice
+3 Signed Peer
+Cohort Query
+Scrubbed clinical profile
+and Ed25519 signature
+k-gated group counts and
+Wilson LCB scores
+4 Rank, Ground &
+Synthesize
+Local matches, peer
+cohorts, and literature
+hits
+Three-panel evidence
+board and clinical
+summary
+Dept.of CSE, S.I.T.,Tumakuru-03 15
+
+Generative Engine Optimization Framework for Privacy-Preserving Healthcare AI 2026-27
+5.3 Supporting Design Views
+The following diagrams trace the application from operational, structural, and behavioral
+perspectives.
+5.3.1 Consultation and Privacy Inference Flowchart
+Figure 5.4: Consultation and privacy inference flowchart
+In Figure 5.4, every incoming note or query first passes through the three-layer privacy
+scrubber. If the NER engine is unavailable or the leak gate finds residual personal de-
+tails, sharing is blocked and logged. Clean inputs proceed to local matching, signed peer
+consultation, and literature grounding.
+5.3.2 Client–Server Diagram
+Figure 5.5: Client–server architecture of the system
+Dept.of CSE, S.I.T.,Tumakuru-03 16
+
+Generative Engine Optimization Framework for Privacy-Preserving Healthcare AI 2026-27
+As shown in Figure 5.5, the Streamlit web client sends user requests to the central orches-
+trator and imaging/risk engine. Protected hospital queries talk strictly to each hospital’s
+local SQLite and vector vault, while external literature and synthesis calls reach PubMed,
+MedQuAD, and Gemini.
+5.3.3 Use Case Diagram
+Figure 5.6: Use case diagram of the system
+Figure 5.6 summarizes the interactions available to clinicians and hospital administrators,
+covering hospital login, federated consultation chat, OCR patient intake, privacy and
+GEO auditing, risk and outbreak monitoring, and brain scan screening with printable
+prescriptions.
+5.3.4 Component Diagram
+Figure 5.7: Component diagram of the system
+Dept.of CSE, S.I.T.,Tumakuru-03 17
+
+Generative Engine Optimization Framework for Privacy-Preserving Healthcare AI 2026-27
+Figure 5.7 groups the software into eight modular components spanning the six-tab inter-
+face, central router, privacy and GEO scrubber, node controller, imaging engine, literature
+grounder, predictive analytics engine, and local storage vault.
+5.3.5 Activity Diagram
+Figure 5.8: Clinical consultation and intake activity diagram
+Figure 5.8 shows how the workflow branches after privacy checking. Any input failing the
+leak gate is quarantined and logged, while verified inputs continue to signed peer querying
+and three-panel evidence rendering.
+5.3.6 Sequence Diagram
+Figure 5.9: Request sequence diagram
+Dept.of CSE, S.I.T.,Tumakuru-03 18
+
+Generative Engine Optimization Framework for Privacy-Preserving Healthcare AI 2026-27
+Figure 5.9 traces the message sequence across the requester hospital, central router, peer
+nodes, and protected local database, showing Ed25519 signature checks, timestamp and
+nonce verification, query-budget enforcement, and k-anonymity gating.
+5.4 Low-Level Design: Clinical Processing Pipeline
+and CRC
+Figure 5.10 illustrates the low-level processing pipeline inside each node, showing how raw
+intake, exact and regex scrubbing, fail-closed spaCy NER, GEO BLUF structuring, peer
+ranking, and grounded output connect step by step.
+Figure 5.10: Low-level clinical and privacy processing pipeline
+Each component maps to an explicit controller class that enforces strict boundaries be-
+tween the interface, central router, and hospital storage. Table 5.2 presents the Class-
+Responsibility-Collaborator (CRC) mapping for the core system classes.
+Table 5.2: Component and Class-Responsibility-Collaborator (CRC) mapping
+Component Core Class Responsibilities Collaborators
+Hospital Node
+Controller
+HospitalNode Manages local patient
+storage, session checks,
+Ed25519 verification,
+query budget, and
+k-anonymity gating.
+Node Auth,
+Crypto Signer,
+Local SQLite
+Store, Predictive
+Engine
+Dept.of CSE, S.I.T.,Tumakuru-03 19
+
+Generative Engine Optimization Framework for Privacy-Preserving Healthcare AI 2026-27
+Component Core Class Responsibilities Collaborators
+Privacy &
+GEO Pipeline
+ScrubPipeline Runs exact, regex, and
+spaCy NER scrubbing,
+decade bracketing,
+BLUF formatting, and
+leak verification.
+Concept
+Taxonomy,
+Hospital Node
+Controller
+Central Router ConsultationRouterParses doctor prompts
+into clinical profiles,
+dispatches signed peer
+queries, and merges
+evidence.
+Hospital Node
+Controller, Peer
+Ranker, LLM
+Client
+Literature
+Grounding
+PublicKnowledgeClientFetches and caches
+NCBI PubMed
+abstracts and queries
+indexed NIH MedQuAD
+F AQs.
+Consultation
+Router, Vector
+Index
+Predictive
+Analytics
+ClinicalRiskModelTrains per-node Logistic
+Regression
+(readmission) and
+Ridge Regression
+(recovery) models and
+detects 2- σ outbreaks.
+Hospital Node
+Controller, Local
+SQLite Store
+Medical
+Imaging AI
+ScanExplainer Scrubs outer image
+corners, classifies four
+brain scan conditions,
+renders Grad-CAM
+overlays, and checks
+drug safety.
+Clinical Rule
+Guardrails,
+Radiology Report
+Builder
+Dept.of CSE, S.I.T.,Tumakuru-03 20
+
+Generative Engine Optimization Framework for Privacy-Preserving Healthcare AI 2026-27
+Component Core Class Responsibilities Collaborators
+Unified LLM
+Wrapper
+LLMClient Routes synthesis calls to
+Google Gemini with
+timeout retries and
+deterministic mock
+fallback.
+Consultation
+Router, Clinical
+UI
+5.5 Methodology
+We built the platform in five incremental phases paired with automated regression testing
+at every step. First, we built the isolated per-hospital SQLite schemas, salted Scrypt
+password verification, Ed25519 node identity keypairs, and replay-nonce checks so that
+cross

@@ -1,0 +1,259 @@
+ure
+Expected
+Result
+Actual
+Result
+TC09 FR9 Outbreak
+alert check
+Inspect BGS
+Hospital weekly
+diagnosis counts
+in Analytics.
+Flags Week
+51–52 Scabies
+spike above
+2σ.
+Scabies
+outbreak alert
+triggered as
+expected.
+TC10 FR10 Brain scan
+Grad-CAM
+Upload brain
+CT/MRI scan in
+Tab 5 and adjust
+blend slider.
+Scrubs
+corners,
+classifies scan,
+draws red
+bbox.
+3-panel
+Grad-CAM
+overlay and
+drug guardrails
+shown.
+7.1.2 Robustness and Integration Test Cases
+Table 7.2 covers security boundaries, API fallbacks, and database deduplication under
+fault conditions.
+Table 7.2: Robustness and integration test cases
+ID NFR Test
+Scenario
+Precondition
+and Procedure
+Expected
+Result
+Actual
+Result
+TC11 NFR2 Fail-closed
+NER block
+Simulate missing
+spaCy NER
+model and
+submit new
+record.
+Record
+sharing
+blocked
+automatically.
+Marked
+blocked with
+zero vector
+indexing.
+TC12 NFR3 Replay
+attack block
+Resend a
+previously used
+signed query
+nonce to a peer
+node.
+Peer rejects
+duplicate
+nonce
+immediately.
+Replay
+rejected and
+recorded in
+audit log.
+Dept.of CSE, S.I.T.,Tumakuru-03 36
+
+Generative Engine Optimization Framework for Privacy-Preserving Healthcare AI 2026-27
+ID NFR Test
+Scenario
+Precondition
+and Procedure
+Expected
+Result
+Actual
+Result
+TC13 NFR4 Small-
+cohort
+suppression
+Query rare
+diagnosis with
+fewer than kmin
+cases at peer.
+Peer
+suppresses
+counts and
+returns
+ineligible.
+Shown as
+insuﬀicient
+cohort with
+zero leaked
+stats.
+TC14 NFR5 MedQuAD
+duplicate
+IDs
+Index MedQuAD
+archive
+containing
+repeated QA
+hashes.
+Deduplicates
+IDs cleanly
+without
+upsert error.
+10/10
+MedQuAD
+and public
+search tests
+passed.
+TC15 NFR5 Gemini API
+timeout
+fallback
+Trigger LLM
+timeout or 503
+during
+consultation
+chat.
+Falls back
+cleanly to
+deterministic
+template.
+Full grounded
+response
+returned
+without crash.
+7.2 Working Screenshots
+On the live Railway deployment ( https://samhita-ai.up.railway.app), clinicians be-
+gin at the hospital login screen (Figure 7.1), where they pick their node and sign in against
+a Scrypt salted hash protected by a five-attempt, 180-second lockout. Each hospital runs
+with its own isolated database, signing keypair, and session store, so logging into one node
+never exposes records from the other two collaborating hospitals. In evaluation mode, the
+application starts with 350 synthetic encounters per hospital and caches the local em-
+bedding index on startup for fast interactive querying. Once authenticated, the clinician
+receives a 256-bit session token and can switch across all six clinical modules from the left
+navigation bar.
+Dept.of CSE, S.I.T.,Tumakuru-03 37
+
+Generative Engine Optimization Framework for Privacy-Preserving Healthcare AI 2026-27
+Figure 7.1: SAMHITA-AI Live Hospital Node Login Portal on Railway Cloud
+Once signed in at Siddaganga Multispeciality Hospital, Tab 1 opens the consultation
+workspace (Figure 7.2). A doctor can type a question directly, pick one of the starter
+prompts, or load an existing patient ID to build a safe query.
+Figure 7.2: Tab 1 Clinical Consultation Chat Home and Starter Query Interface
+Querying a 62-year-old male with CKD Stage 3 and diabetes converts the prompt into
+an age-bracket profile (65s, Male, CKD Stage 3, Diabetes Mellitus ) and returns the
+consultation summary in Figure 7.3, blending local counts, peer bands, and PubMed
+findings.
+Dept.of CSE, S.I.T.,Tumakuru-03 38
+
+Generative Engine Optimization Framework for Privacy-Preserving Healthcare AI 2026-27
+Figure 7.3: Tab 1 Synthesized Clinical Consultation Response with Cohort and PubMed
+Citations
+Directly beneath the chat summary, the three-column Evidence Board (Figure 7.4) lets
+the doctor verify local matched cases on the left, Ed25519-signed peer hospital bands with
+< 3 suppression in the middle, and live PubMed PMIDs on the right.
+Figure 7.4: Tab 1 Three-Panel Federated Clinical Evidence Board
+In Tab 2 (Figure 7.5), clinicians record new patient visits. The form assigns a sequential
+hospital ID such as SMH-CAR-0071 and keeps names, phone numbers, and addresses inside
+the local node for scrubbing.
+Dept.of CSE, S.I.T.,Tumakuru-03 39
+
+Generative Engine Optimization Framework for Privacy-Preserving Healthcare AI 2026-27
+Figure 7.5: Tab 2 Patient Data Entry Form with Local Identity Isolation
+Tab 3 (Figure 7.6) displays the de-identified BLUF card saved after scrubbing. Exact
+ages are rounded to decade brackets ( 60-69), visit dates become ISO weeks ( 2025-W45),
+and the treatment headline sits at the top.
+Figure 7.6: Tab 3 De-Identified GEO BLUF Clinical Card Preview
+Inside Tab 4, the Trends and Alerts panel (Figure 7.7) plots weekly encounter counts on
+a Shewhart control chart against the rolling baseline ( µ = 6.66), warning limit ( µ + 1.5σ),
+and outbreak limit ( µ + 2.0σ).
+Dept.of CSE, S.I.T.,Tumakuru-03 40
+
+Generative Engine Optimization Framework for Privacy-Preserving Healthcare AI 2026-27
+Figure 7.7: Tab 4 Shewhart Outbreak Control Chart for Weekly Diagnosis Surveillance
+Switching to Individual Patient Analysis in Tab 4 (Figure 7.8) compares the patient’s
+eGFR and blood pressure with local cohort distributions, highlights readmission risk
+drivers, and charts drug counts across all three hospitals.
+Figure 7.8: Tab 4 Individual Patient Risk Drivers, Biomarker Distributions, and Federated
+Prescribing
+In Tab 5 (Figure 7.9), uploaded head CT or MRI scans stay on the local node. Corner
+scrubbing hides scan labels while the three panels show the cleaned slice, the Grad-CAM
+heatmap, and a 45% overlay with a lesion bounding box.
+Dept.of CSE, S.I.T.,Tumakuru-03 41
+
+Generative Engine Optimization Framework for Privacy-Preserving Healthcare AI 2026-27
+Figure 7.9: Tab 5 Live Three-Panel Grad-CAM Explainable Medical Imaging View
+Finally, Tab 6 (Figure 7.10) formats the consultation into a printable A4 prescription pad
+carrying the hospital header, patient vitals, dietary advice, and follow-up schedule for
+outpatient discharge.
+Figure 7.10: Tab 6 Printable Hospital A4 Prescription Pad Preview
+Dept.of CSE, S.I.T.,Tumakuru-03 42
+
+Generative Engine Optimization Framework for Privacy-Preserving Healthcare AI 2026-27
+7.3 Performance Visualization
+The validation sweep shows how the regularization checkpoint was selected for the 30-day
+readmission risk classifier, while the confusion matrix, ROC curve, and Precision–Recall
+curve summarize out-of-fold classification performance across 861 labeled clinical encoun-
+ters from all three hospital nodes. Before inspecting the individual classifier curves, Fig-
+ure 7.11 compares the overall GEO structuring gains alongside per-node cross-validation
+baselines. Converting raw notes into BLUF Markdown raised semantic tag density across
+all three hospitals and kept key drug dosages in the opening quarter of each card. At
+the same time, every hospital’s local readmission classifier cleared the 0.60 ROC-AUC
+reliability threshold on its own private data without pooling patient records.
+Figure 7.11: GEO Optimization Metrics and Per-Node ML Validation Summary
+7.3.1 Validation and Checkpoint Selection
+Figure 7.12 plots the 5-fold stratified cross-validation ROC-AUC and F1-score across
+regularization strengths C∈{ 0.01, 0.05, 0.1, 0.25, 0.5, 1.0, 2.0, 5.0}. Performance stabilizes
+from C = 0 .5 onward, and the configured C = 1 .0 checkpoint achieves a balanced 5-fold
+CV ROC-AUC of 0.6656 and CV F1-score of 0.4896 without overfitting to small single-
+hospital cohorts.
+Dept.of CSE, S.I.T.,Tumakuru-03 43
+
+Generative Engine Optimization Framework for Privacy-Preserving Healthcare AI 2026-27
+Figure 7.12: Validation ROC-AUC and F1 Sweep with Selected C = 1.0 Checkpoint
+7.3.2 Classification on the Held-Out Test Set
+Figure 7.13 shows the aggregated 5-fold out-of-fold confusion matrix across all 861 labeled
+hospital encounters. Each row groups cases by their true 30-day readmission status, while
+each column shows the predicted class. The model correctly identified 394 non-readmitted
+encounters (TN) and 156 readmitted encounters (TP), while raising 190 false alarms (FP)
+and missing 121 readmissions (FN), classifying 550 of 861 cases correctly.
+Figure 7.13: Out-of-Fold Confusion Matrix for 30-Day Readmission Risk ( n = 861)
+Dept.of CSE, S.I.T.,Tumakuru-03 44
+
+Generative Engine Optimization Framework for Privacy-Preserving Healthcare AI 2026-27
+7.3.3 ROC Curve
+Figure 7.14 illustrates the Receiver Operating Characteristic (ROC) curves for the three
+isolated hospital nodes alongside the aggregated out-of-fold curve. The horizontal axis
+represents the false positive rate and the vertical axis represents the true positive rate
+(recall). Siddaganga Hospital achieved an out-of-fold AUC of 0.609, MS Ramaiah Hospital
+achieved 0.705, and BGS Hospital achieved 0.659, yielding an aggregated federated out-
+of-fold AUC of 0.661 well above the 0.500 random baseline.
+Figure 7.14: ROC Curves Across Isolated Hospital Nodes and Aggregated Out-of-Fold
+Predictions
+7.3.4 Precision–Recall Curve
+Figure 7.15 plots recall on the horizontal axis against precision on the vertical axis for the
+positive readmission class across all 861 out-of-fold predictions. Against a positive class
+prevalence baseline of 0.32, the classifier achieved an A verage Precision (AP) of 0.461,
+demonstrating consistent positive enrichment across decision thresholds.
+Dept.of CSE, S.I.T.,Tumakuru-03 45
+
+Generative Engine Optimization Framework for Privacy-Preserving Healthcare AI 2026-27
+Figure 7.15: Precision–Recall Curve for 30-Day Readmission Risk ( n = 861)
+Because only 277 of the 861 labeled encounters resulted in a 30-day readmission ( 32.17%),
+precision–recall evaluation gives a clearer picture of screening quality than raw accuracy
+alone. At low recall thresholds, precision stays above 0.55, meaning the highest-risk
+predictions identify readmitted patients reliably. As the threshold is lowered to catch

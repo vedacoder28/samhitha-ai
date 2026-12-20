@@ -1,82 +1,113 @@
 \chapter{Requirements Specification}
 
+The requirements below describe what happens when a clinician signs in, enters a patient record, runs a federated consultation, inspects local analytics, screens a brain scan, or prints a prescription. They also specify how the system protects patient privacy in each case.
+
 \section{Functional and Non-Functional Requirements}
 
 \subsection{Functional Requirements}
 
-The SAMHITA-AI system shall fulfill the following core functional requirements:
+Table~\ref{tab:functional_req} lists the core services the system provides and the behavior clinicians can expect from each service.
 
-\begin{itemize}[leftmargin=*, itemsep=4pt]
-    \item \textbf{FR-1 (Hospital Authentication \& Session Control):} The system shall authenticate clinicians against hospital-specific Scrypt password hashes, enforce a 5-attempt / 15-minute lockout policy, and manage expiring SQLite session tokens (30-minute idle timeout).
-    \item \textbf{FR-2 (Patient Record Ingestion \& OCR Extraction):} The system shall accept structured patient entry forms, PDF documents, and scanned medical report images (via PyPDF and Tesseract OCR), normalizing diagnoses against a curated 193-concept clinical vocabulary across 51+ core conditions.
-    \item \textbf{FR-3 (Multi-Layer Privacy Scrubbing \& BLUF Formatting):} The system shall strip direct PHI identifiers (names, phone numbers, emails, registration IDs, dates of birth, exact ages) and transform records into Bottom-Line-Up-Front (BLUF) Markdown summaries indexed locally in ChromaDB.
-    \item \textbf{FR-4 (Federated Clinical Consultation Chat):} The system shall route clinical queries through an input sanitizer and intent classifier, dispatch Ed25519-signed \texttt{ScrubbedQuery} payloads to peer hospital nodes, rank eligible peers, and display a 3-panel Evidence Board (Local Cohort, Peer Hospitals, PubMed/MedQuAD).
-    \item \textbf{FR-5 (Differential Disclosure Enforcement):} Each hospital node shall withhold cohort statistics when matching cases fall below $k_{\min}$ (5 standard, 2 Demo Mode), suppress counts $<3$ as ``\texttt{<3}'', and band outcome percentages when $n < 10$.
-    \item \textbf{FR-6 (Predictive Analytics \& Outbreak Surveillance):} Each hospital node shall train local Logistic Regression (30-day readmission risk) and Ridge Regression (recovery days) models and flag weekly disease incidence spikes exceeding $\mu + 2\sigma$ ($\ge 3$ cases).
-    \item \textbf{FR-7 (Explainable Medical Imaging AI):} The system shall preprocess uploaded CT/MRI scans (scrubbing EXIF metadata), classify across four diagnostic classes (Acute Ischemic Infarction, Intracranial Hemorrhage, Neoplasm/Lesion, Normal), generate Jet-colormap Grad-CAM overlays, and list drug contraindications.
-    \item \textbf{FR-8 (Digital Prescription \& Printable A4 Rx):} Physicians shall compose structured prescriptions with \texttt{1 - 0 - 1} dosage schedules, food timing, duration, and cross-checked patient contraindication alerts, exportable as an A4 print layout.
-\end{itemize}
+\begin{longtable}{|>{\raggedright\arraybackslash}p{1.4cm}|>{\raggedright\arraybackslash}p{13.0cm}|}
+    \caption{Functional requirements}
+    \label{tab:functional_req}\\
+    \hline
+    \textbf{ID} & \textbf{Requirement} \\
+    \hline
+    \endfirsthead
+    \hline
+    \textbf{ID} & \textbf{Requirement} \\
+    \hline
+    \endhead
+    FR1 & The system shall authenticate each clinician against their selected hospital node using salted Scrypt password verification and issue an active session token. \\ \hline
+    FR2 & The system shall lock login for a hospital after five consecutive failed password attempts for 180 seconds. \\ \hline
+    FR3 & The system shall accept structured patient entries as well as uploaded PDF or image lab reports and parse clinical vitals using OCR. \\ \hline
+    FR4 & The system shall scrub every clinical note through exact identifier stripping, dosage-safe regular expressions, and spaCy Named Entity Recognition before indexing. \\ \hline
+    FR5 & The system shall structure de-identified records into Bottom-Line-Up-Front (BLUF) Markdown cards and run a post-scrub leak detector. \\ \hline
+    FR6 & The system shall broadcast signed peer queries across collaborating hospital nodes and rank eligible peers by similarity, Wilson lower confidence bound, and cohort volume. \\ \hline
+    FR7 & The system shall query live NCBI PubMed literature and indexed NIH MedQuAD FAQs and display local, peer, and public evidence in three side-by-side panels. \\ \hline
+    FR8 & The system shall train per-hospital Logistic Regression and Ridge Regression models to estimate 30-day readmission risk and inpatient recovery days. \\ \hline
+    FR9 & The system shall monitor weekly diagnosis counts over an 8-week window and raise an outbreak alert when a condition exceeds two standard deviations above its baseline. \\ \hline
+    FR10 & The system shall screen uploaded brain CT/MRI scans across four classes, generate Grad-CAM overlay heatmaps with drug guardrails, and export printable A4 prescriptions. \\ \hline
+\end{longtable}
 
 \subsection{Non-Functional Requirements}
 
-\begin{itemize}[leftmargin=*, itemsep=4pt]
-    \item \textbf{NFR-1 (Strict Zero-PHI Architectural Isolation):} Central orchestration and UI modules shall never import node internal storage helpers directly; cross-boundary rules shall be verified via AST static analysis tests.
-    \item \textbf{NFR-2 (Fail-Closed Security):} If spaCy NER fails to load or post-scrub leak detection flags residual PII, record sharing shall automatically fail closed to \texttt{blocked}.
-    \item \textbf{NFR-3 (Cryptographic Integrity \& Replay Defense):} All peer queries shall require valid Ed25519 signatures within a 60-second timestamp window and unique nonces, bounded to 30 requests per peer per hour.
-    \item \textbf{NFR-4 (Latency \& Caching):} Sidebar diagnostics, hospital stats, PubMed lookups (7-day TTL), and ONNX embedding functions shall utilize multi-tier caching so tab navigation responds smoothly under multi-user loads.
-    \item \textbf{NFR-5 (Portability \& Real-Time Deployment):} The application shall build reproducibly inside Docker (\texttt{python:3.13-slim}) with pre-seeded synthetic cohorts and adapt dynamically to cloud-injected \texttt{\$PORT} environments.
-\end{itemize}
+Table~\ref{tab:nonfunctional_req} defines the quality, privacy, and security requirements governing system operation.
+
+\begin{longtable}{|>{\raggedright\arraybackslash}p{1.6cm}|>{\raggedright\arraybackslash}p{3.4cm}|>{\raggedright\arraybackslash}p{9.4cm}|}
+    \caption{Non-functional requirements}
+    \label{tab:nonfunctional_req}\\
+    \hline
+    \textbf{ID} & \textbf{Quality attribute} & \textbf{Requirement} \\
+    \hline
+    \endfirsthead
+    \hline
+    \textbf{ID} & \textbf{Quality attribute} & \textbf{Requirement} \\
+    \hline
+    \endhead
+    NFR1 & Node Isolation & Central orchestration and user interface modules shall never read another hospital's local database directly. \\ \hline
+    NFR2 & Fail-Closed Privacy & If the NER model fails to load or the leak detector flags residual personal identifiers, record sharing shall be blocked automatically. \\ \hline
+    NFR3 & Cryptographic Trust & Every peer request shall carry a valid Ed25519 signature within a 60-second timestamp window and a unique nonce, capped at 30 queries per hour. \\ \hline
+    NFR4 & Differential Disclosure & Peer hospitals shall withhold cohort statistics below the minimum anonymity threshold ($k \ge 5$ standard, $k=2$ Demo Mode) and suppress cell counts below 3. \\ \hline
+    NFR5 & Responsiveness & Hospital statistics, embedding models, and PubMed responses (7-day cache) shall be cached so interactive tab navigation stays fast. \\ \hline
+    NFR6 & Portability & The application shall package cleanly inside a container with pre-seeded cohorts and bind dynamically to cloud-assigned ports. \\ \hline
+\end{longtable}
 
 \section{Hardware and Software Requirements}
 
 \subsection{Hardware Requirements}
 
-\begin{table}[h!]
+Because the prototype uses lightweight linear predictors, local ONNX sentence embeddings, and pure NumPy image processing instead of heavy deep neural network training, it does not require a dedicated GPU. A standard dual-core ARM64 or x86\_64 workstation can run all three isolated hospital nodes, the web interface, and the local vector search smoothly. At least 4~GB of RAM is needed to hold the ChromaDB index, the spaCy named-entity recognition model, and the container runtime in memory, while 8~GB gives comfortable headroom during concurrent peer consultations and PDF ingestion. Around 5~GB of free disk space accommodates the Docker image layers, per-hospital SQLite databases, MedQuAD vector store, and immutable audit logs, alongside a broadband connection for live PubMed lookups and optional Gemini synthesis. Table~\ref{tab:hardware_req} lists the hardware and network connectivity needed to run the prototype on a local workstation or cloud container.
+
+\begin{table}[H]
     \centering
-    \caption{Hardware Requirements}
+    \caption{Hardware and connectivity requirements}
     \label{tab:hardware_req}
-    \begin{tabular}{|p{2.6cm}|p{4.8cm}|p{7.2cm}|}
+    \begin{tabular}{|>{\raggedright\arraybackslash}p{3.2cm}|>{\raggedright\arraybackslash}p{11.2cm}|}
         \hline
-        \textbf{Component} & \textbf{Minimum Specification} & \textbf{Purpose} \\
+        \textbf{Component} & \textbf{Requirement and purpose} \\
         \hline
-        Processor & Dual-Core ARM64 / x86\_64 CPU & Running Streamlit server, ONNX MiniLM embeddings, and scikit-learn models \\
+        Processor & Dual-core ARM64 or x86\_64 CPU capable of running the web interface, ONNX MiniLM embeddings, and scikit-learn models. \\
         \hline
-        Memory (RAM) & 4 GB (8 GB Recommended) & ChromaDB HNSW vector index, spaCy NLP model, and Docker runtime \\
+        Memory (RAM) & 4 GB minimum (8 GB recommended) for the vector index, spaCy NLP model, and container runtime. \\
         \hline
-        Storage & 5 GB Free Disk Space & Container layers, SQLite node databases, MedQuAD index, and logs \\
+        Storage & 5 GB free disk space for container layers, per-hospital SQLite databases, the MedQuAD vector index, and audit logs. \\
         \hline
-        Network & Broadband Internet Connection & Live NCBI PubMed API, MedQuAD download, and Railway cloud deployment \\
+        Connectivity & Broadband internet connection for live NCBI PubMed lookups, Gemini API synthesis, and cloud hosting. \\
         \hline
     \end{tabular}
 \end{table}
 
 \subsection{Software Requirements}
 
-\begin{table}[h!]
+The software stack is built around Python~3.13 so that data ingestion, privacy scrubbing, federated networking, and predictive modeling share one maintainable codebase. Streamlit serves the six-tab clinical workbench, while SQLite stores each hospital's records, credentials, and audit logs in separate database files and ChromaDB handles semantic vector retrieval over public medical guidelines. For document and scan processing, spaCy and regular expressions redact personal identifiers, PyPDF and Tesseract OCR extract text from uploaded lab reports, and scikit-learn along with NumPy and SciPy power readmission prediction, recovery estimation, and brain scan heatmaps. Everything is packaged inside a slim Docker container for consistent deployment on either a local machine or Railway cloud hosting. Table~\ref{tab:software_req} lists the software stack and core libraries used to build and run the application.
+
+\begin{table}[H]
     \centering
-    \caption{Software Requirements}
+    \caption{Software requirements and toolchain}
     \label{tab:software_req}
-    \begin{tabular}{|p{3.6cm}|p{3.8cm}|p{7.2cm}|}
+    \begin{tabular}{|>{\raggedright\arraybackslash}p{3.4cm}|>{\raggedright\arraybackslash}p{4.4cm}|>{\raggedright\arraybackslash}p{6.8cm}|}
         \hline
-        \textbf{Software / Library} & \textbf{Version / Spec} & \textbf{Usage} \\
+        \textbf{Software} & \textbf{Version or requirement} & \textbf{Usage} \\
         \hline
-        Python & 3.13 & Primary backend and ML application runtime \\
+        Python & 3.13 & Primary backend and ML runtime \\
         \hline
-        Streamlit \& Altair & \texttt{streamlit>=1.36}, \texttt{altair>=5.0} & Interactive 6-tab clinical web UI and analytics charts \\
+        Streamlit \& Altair & Version 1.36+ / 5.0+ & Six-tab clinical web interface and charts \\
         \hline
-        ChromaDB & \texttt{chromadb>=0.5,<1.0} & Persistent 384-d semantic vector vault \& MedQuAD store \\
+        ChromaDB & Version 0.5+ (pre-1.0) & 384-d semantic vector index and MedQuAD store \\
         \hline
-        spaCy (\texttt{en\_core\_web\_sm}) & \texttt{spacy>=3.7,<4.0} & Named Entity Recognition for clinical PHI de-identification \\
+        spaCy & Version 3.7+ (pre-4.0) & Named Entity Recognition for PHI scrubbing \\
         \hline
-        scikit-learn, NumPy, SciPy & \texttt{sklearn>=1.4}, \texttt{scipy>=1.11} & Readmission LogisticRegression, Recovery Ridge, Grad-CAM imaging \\
+        scikit-learn, NumPy, SciPy & Version 1.4+ / 1.11+ & Readmission risk, recovery regression, and Grad-CAM imaging \\
         \hline
-        Cryptography & \texttt{cryptography>=42} & Ed25519 asymmetric query signing and signature verification \\
+        Cryptography & Version 42.0+ & Ed25519 query signing and verification \\
         \hline
-        SQLite3 & Built-in & Isolated per-hospital clinical cards, auth, sessions, audit logs \\
+        SQLite3 & Built-in & Per-hospital cards, auth, sessions, and audit logs \\
         \hline
-        PyPDF, Pillow, Tesseract OCR & \texttt{pypdf>=4.0}, \texttt{pytesseract>=0.3.10} & Extraction of vitals/labs from uploaded PDFs and scan images \\
+        PyPDF, Pillow, Tesseract OCR & Version 4.0+ / 0.3.10+ & Text and lab vital extraction from PDFs and images \\
         \hline
-        Docker \& Railway & Docker 29.x / Cloud HTTPS & Real-time container packaging and 24/7 cloud hosting \\
+        Docker \& Railway & Docker 29.x / Cloud HTTPS & Container packaging and live cloud deployment \\
         \hline
     \end{tabular}
 \end{table}

@@ -10,36 +10,7 @@ import config
 from src.node.node import get_node
 from src.ui.components import card, chip, empty_state, stat
 from src.ui.patient_analytics import render_individual_patient_analysis
-
-
-def _configure_dark_chart(chart: Any, height: int = 280) -> Any:
-    """Apply SAMHITA-AI dark mode theme to Altair charts."""
-    return (
-        chart.properties(height=height)
-        .configure_view(stroke=None, fill="#0F172A")
-        .configure_axis(
-            labelColor="#94A3B8",
-            titleColor="#F1F5F9",
-            gridColor="#334155",
-            domainColor="#475569",
-            tickColor="#475569",
-            labelFontSize=11,
-            titleFontSize=12,
-        )
-        .configure_legend(
-            labelColor="#CBD5E1",
-            titleColor="#F1F5F9",
-            fillColor="#1E293B",
-            strokeColor="#334155",
-            padding=8,
-            cornerRadius=6,
-        )
-        .configure_title(
-            color="#F8FAFC",
-            fontSize=13,
-            fontWeight="bold",
-        )
-    )
+from src.ui.styles import configure_chart as _configure_dark_chart
 
 
 @st.fragment

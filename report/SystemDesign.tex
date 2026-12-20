@@ -1,54 +1,183 @@
-\chapter{System Design \& Methodology}
+\chapter{System Design and Methodology}
 
-This chapter details the multi-layered architecture, high-level and low-level module separation, agile engineering methodology, and privacy-preserving data flow diagrams of SAMHITA-AI.
+A clinician can use this application in two primary workflows: submitting a patient record or lab report for local storage, or asking a clinical question across the hospital network. The diagrams in this chapter trace how each request moves from the browser through privacy scrubbing, cryptographic verification, and evidence synthesis.
 
 \section{System Architecture}
 
-SAMHITA-AI adopts a \textbf{Decentralized Federated Node Topology} paired with a stateless \textbf{Zero-PHI Central Orchestrator}. As shown in Figure~\ref{fig:arch_diagram}, the system strictly prohibits any cross-node database reads or central storage of raw clinical notes. Each of the three collaborating hospitals---Siddaganga Multispeciality Hospital (SMH), MS Ramaiah Hospital (MSR), and BGS Multispeciality Hospital (BGS)---operates as an isolated trust boundary owning its local SQLite database, encrypted/permissioned patient files, ChromaDB vector vault, Scrypt authentication table, Ed25519 identity keypair, and local machine learning weights.
+Figure~\ref{fig:arch_diagram} shows how the Streamlit web interface interacts with the central orchestrator, literature grounder, imaging engine, and isolated hospital nodes. Each of the three participating hospitals---Siddaganga Multispeciality Hospital, MS Ramaiah Hospital, and BGS Multispeciality Hospital---owns its own SQLite database, vector store, login credentials, Ed25519 keypair, and local prediction models. No cross-hospital database reads are allowed.
 
-\begin{figure}[htbp]
+\begin{figure}[H]
     \centering
-    \includegraphics[width=\textwidth]{arch_diagram.png}
-    \caption{SAMHITA-AI Layered Federated System Architecture}
+    \includegraphics[width=1.00\textwidth, height=0.42\textheight]{arch_diagram.png}
+    \caption{System architecture with database details of the proposed system}
     \label{fig:arch_diagram}
 \end{figure}
 
-\subsection{High Level Design}
+\newpage
+\subsection{High-Level Design: Architectural Layers}
 
-At the highest level, SAMHITA-AI separates responsibilities into four horizontal planes:
-\begin{enumerate}[leftmargin=*, itemsep=3pt]
-    \item \textbf{Presentation Plane (\texttt{src/ui}, \texttt{app.py}):} A responsive Streamlit workspace exposing an always-visible vertical navigation rail across six functional workspaces: Clinical Consultation Chat, Patient Data Entry, Privacy \& GEO Summaries, Hospital Analytics, Medical Imaging AI, and Printable Hospital Rx.
-    \item \textbf{Central Orchestration \& Public Grounding (\texttt{src/central}):} Sanitizes user prompts, extracts normalized clinical profiles (diagnosis concept, age bracket, gender, comorbidities), broadcasts signed \texttt{ScrubbedQuery} objects to peer nodes, computes composite peer rankings, retrieves public literature from NCBI PubMed and NIH MedQuAD, and synthesizes citation-tagged clinical answers.
-    \item \textbf{Privacy, GEO \& Imaging Layer (\texttt{src/privacy}, \texttt{src/geo}, \texttt{src/imaging}):} Runs inside each hospital boundary during patient submission to strip PHI, construct BLUF summaries, enforce leak checks, and perform offline CT/MRI classification with Grad-CAM saliency maps.
-    \item \textbf{Federated Hospital Node Plane (\texttt{src/node}):} Enforces session validation, Ed25519 signature verification, replay-nonce deduplication, hourly query budgets, differential disclosure gates, local model inference, and immutable audit logging.
-\end{enumerate}
+The application separates responsibilities across four horizontal layers. At the presentation layer, the Streamlit workspace provides six clinical tabs covering consultation chat, patient intake, privacy and GEO inspection, hospital analytics, medical imaging screening, and printable prescriptions. Beneath it, the central orchestration layer cleans incoming doctor prompts, extracts normalized clinical profiles such as diagnosis concept, age bracket, gender, and comorbidities, sends signed queries to peer nodes, ranks peer responses, and retrieves public literature from NCBI PubMed and NIH MedQuAD.
 
-\subsection{Low Level Design}
-
-Each hospital node exposes a strict programmatic contract via the \texttt{HospitalNode} class (\texttt{src/node/node.py}):
-\begin{itemize}[leftmargin=*, itemsep=2pt]
-    \item \textbf{Local Authority Paths:} The methods \texttt{local\_cohort()}, \texttt{save\_patient()}, \texttt{retrain()}, and \texttt{delete\_patient()} require an active session token issued upon Scrypt verification (\texttt{src/node/auth.py}).
-    \item \textbf{Peer Consultation Path:} \texttt{handle\_query()} rejects self-queries, validates Ed25519 signatures against \texttt{federation\_registry.json} (\texttt{src/node/crypto.py}), enforces $|t_{now} - ts| \le 60$~s and one-time nonce insertion in SQLite, caps hourly queries ($\le 30$), and returns only a validated \texttt{GroupSummary} dictionary (\texttt{src/node/schemas.py}).
-\end{itemize}
-
-\section{Methodology}
-
-The project was developed using an \textbf{Iterative Agile Methodology with Regression-Driven Hardening}. Rather than treating privacy and security as post-hoc wrappers, each engineering sprint integrated unit tests, boundary violation AST scans, and security regression tests:
-\begin{itemize}[leftmargin=*, itemsep=2pt]
-    \item \textbf{Phase 1 (Core Federation \& Auth):} Built isolated SQLite schemas, Scrypt hashing, Ed25519 signing, and replay protection.
-    \item \textbf{Phase 2 (Privacy \& GEO Structuring):} Built multi-layer PII scrubbing, spaCy NER fail-closed checks, BLUF templates, and post-scrub leak verification.
-    \item \textbf{Phase 3 (Clinical Chat \& Knowledge Grounding):} Implemented deterministic routing, PubMed 7-day caching, NIH MedQuAD vector indexing, and citation-enforced synthesis.
-    \item \textbf{Phase 4 (Analytics, Imaging AI \& Prescriptions):} Added Logistic/Ridge predictive models, 2-$\sigma$ outbreak detection, pure-NumPy/SciPy CT/MRI classifier + Grad-CAM, and A4 Hospital Rx printing.
-    \item \textbf{Phase 5 (Containerization \& Live Cloud Deployment):} Packaged dependencies in Docker with pre-seeded 350+ records per node and deployed live on Railway HTTPS.
-\end{itemize}
+Inside each hospital boundary, the privacy and imaging layer strips personal identifiers during patient entry, builds Bottom-Line-Up-Front (BLUF) summaries, verifies zero leakage, and runs offline brain scan classification with Grad-CAM heatmaps. At the base, the federated hospital node layer handles login session checks, Ed25519 signature verification, replay-nonce tracking, hourly query budgets, differential disclosure gates, local model inference, and audit logging.
 
 \section{Data Flow Diagrams}
 
-Figure~\ref{fig:dfd_pipeline} illustrates the two primary runtime pipelines: \textbf{Flow A} (local patient ingestion, scrubbing, BLUF structuring, and local model retraining) and \textbf{Flow B} (real-time federated consultation, Ed25519 verification, differential disclosure gating, and 3-panel evidence rendering).
+The two data flow diagrams answer different questions. The Level 0 diagram shows what a clinician sends to the application and what comes back, while the Level 1 diagram follows the clinical data through the internal scrubbing, storage, and peer-query processes.
 
-\begin{figure}[htbp]
+\subsection{Level 0 Context Diagram}
+
+\begin{figure}[H]
     \centering
-    \includegraphics[width=\textwidth]{dfd_pipeline.png}
-    \caption{Ingestion Privacy Pipeline (Flow A) and Federated Consultation Data Flow (Flow B)}
-    \label{fig:dfd_pipeline}
+    \includegraphics[width=1.00\textwidth, height=0.25\textheight]{dfd_level0.png}
+    \caption{Level 0 data flow diagram}
+    \label{fig:dfd_l0}
 \end{figure}
+
+\newpage
+At Level 0 (Figure~\ref{fig:dfd_l0}), the entire system appears as one central process. The clinician supplies a clinical query, patient form, lab PDF, or brain scan, and receives grounded evidence, risk scores, or imaging overlays in return. When external peers are needed, only signed scrubbed queries leave the hospital and only $k$-gated group counts return.
+
+\subsection{Level 1 Data Flow Diagram}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1.00\textwidth, height=0.35\textheight]{dfd_level1.png}
+    \caption{Level 1 data flow diagram}
+    \label{fig:dfd_l1}
+\end{figure}
+
+Figure~\ref{fig:dfd_l1} traces data from authentication and privacy scrubbing to peer querying and evidence synthesis. In the first step, the hospital node checks the clinician's Scrypt session token and validates the uploaded form, PDF, or scan. Next, the three-layer scrubber strips names, phone numbers, and exact ages while keeping drug dosages intact, writing a clean BLUF card into data store D1 (the hospital's isolated SQLite database and local vector vault). When a doctor asks a clinical question, Process~3 signs a zero-PHI profile with the hospital's Ed25519 key and collects only $k$-gated cohort counts from peers. Finally, Process~4 combines local matches from D1 with indexed MedQuAD answers and cached PubMed abstracts from D2 to build the three-panel evidence screen. Table~\ref{tab:dfd_processes} summarizes each process in the Level 1 diagram.
+
+\begin{table}[H]
+\centering
+\caption{Processes in the Level 1 data flow diagram}
+\label{tab:dfd_processes}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{0.8cm}|>{\raggedright\arraybackslash}p{3.2cm}|>{\raggedright\arraybackslash}p{4.8cm}|>{\raggedright\arraybackslash}p{4.8cm}|}
+\hline
+\textbf{ID} & \textbf{Process} & \textbf{Input} & \textbf{Output} \\ \hline
+1 & Authenticate \& Validate & Hospital passcode and form or scan upload & Verified session token and validated clinical input \\ \hline
+2 & Scrub PII \& BLUF Format & Raw clinical narrative and extracted OCR text & Zero-PHI BLUF Markdown card or blocked notice \\ \hline
+3 & Signed Peer Cohort Query & Scrubbed clinical profile and Ed25519 signature & $k$-gated group counts and Wilson LCB scores \\ \hline
+4 & Rank, Ground \& Synthesize & Local matches, peer cohorts, and literature hits & Three-panel evidence board and clinical summary \\ \hline
+\end{tabular}
+\end{table}
+
+\section{Component-Level Design}
+
+The following diagrams trace the application from operational, structural, and behavioral perspectives.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1.00\textwidth]{flowchart_inference.png}
+    \caption{Consultation and privacy inference flowchart}
+    \label{fig:flowchart}
+\end{figure}
+
+In Figure~\ref{fig:flowchart}, every incoming note or query first passes through the three-layer privacy scrubber. If the NER engine is unavailable or the leak gate finds residual personal details, sharing is blocked and logged. Clean inputs proceed to local matching, signed peer consultation, and literature grounding.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1.00\textwidth, height=0.32\textheight]{client_server.png}
+    \caption{Client--server architecture of the system}
+    \label{fig:client_server}
+\end{figure}
+
+As shown in Figure~\ref{fig:client_server}, the Streamlit web client acts as the single clinician-facing workspace, routing consultation prompts, intake uploads, and imaging requests over HTTPS. Consultation text passes to the central orchestrator, which strips personal identifiers, builds a structured clinical profile, and signs peer requests before any cross-hospital lookup runs. Protected cohort queries communicate strictly with each hospital's isolated SQLite database and local ChromaDB vector vault so raw patient cards never leave institutional storage. Meanwhile, scan screening and predictive risk scoring run inside the local imaging and risk engine without transmitting pixel data externally. Only scrubbed clinical concepts and group-level citations travel to external services such as NCBI PubMed, the local MedQuAD store, and Gemini synthesis, keeping sensitive patient identities separated from cloud inference.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1.00\textwidth, height=0.40\textheight]{use_case.png}
+    \caption{Use case diagram of the system}
+    \label{fig:use_case}
+\end{figure}
+
+Figure~\ref{fig:use_case} summarizes the interactions available to clinicians and hospital administrators, covering hospital login, federated consultation chat, OCR patient intake, privacy and GEO auditing, risk and outbreak monitoring, and brain scan screening with printable prescriptions.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1.00\textwidth]{component_diagram.png}
+    \caption{Component diagram of the system}
+    \label{fig:component_diagram}
+\end{figure}
+
+Figure~\ref{fig:component_diagram} groups the software into eight modular components spanning the six-tab interface, central router, privacy and GEO scrubber, node controller, imaging engine, literature grounder, predictive analytics engine, and local storage vault.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1.00\textwidth, height=0.38\textheight]{activity_diagram.png}
+    \caption{Clinical consultation and intake activity diagram}
+    \label{fig:activity_diagram}
+\end{figure}
+
+Figure~\ref{fig:activity_diagram} traces the end-to-end clinical consultation and intake workflow from hospital sign-in to final evidence display. After selecting a hospital node and authenticating, the clinician either uploads a laboratory PDF or enters a free-text clinical question. Every submission immediately enters the three-layer privacy scrubber and fail-closed leak gate before any downstream retrieval occurs. If residual personal identifiers are detected or the NER engine is unavailable, the branch on the left quarantines the record, blocks external sharing, and writes an audit entry for review. Verified, clean inputs follow the right branch to broadcast signed peer queries across collaborating hospitals, apply $k$-anonymity suppression, and render the grounded three-panel Evidence Board for clinician sign-off. Every gate decision—whether approved or quarantined—is recorded in the hospital's append-only audit log with a timestamp and reason code. Keeping this branching check ahead of network dispatch ensures that even accidental copy-pastes of patient names or phone numbers are stopped locally before any peer lookup runs.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1.00\textwidth, height=0.42\textheight]{federated_protocol.png}
+    \caption{Request sequence diagram}
+    \label{fig:sequence_diagram}
+\end{figure}
+
+Figure~\ref{fig:sequence_diagram} traces the message sequence across the requester hospital, central router, peer nodes, and protected local database, showing Ed25519 signature checks, timestamp and nonce verification, query-budget enforcement, and $k$-anonymity gating.
+
+\section{Low-Level Design: Clinical Processing Pipeline and CRC}
+
+Figure~\ref{fig:lld_pipeline} illustrates the low-level processing pipeline inside each node, showing how raw intake, exact and regex scrubbing, fail-closed spaCy NER, GEO BLUF structuring, peer ranking, and grounded output connect step by step. Each stage passes forward only scrubbed clinical concepts and structured summaries, while retaining raw identifiers strictly inside the local node boundary. Separating parsing, scrubbing, and ranking into small deterministic steps makes every stage easy to test and verify independently.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1.00\textwidth, height=0.30\textheight]{lld_pipeline.png}
+    \caption{Low-level clinical and privacy processing pipeline}
+    \label{fig:lld_pipeline}
+\end{figure}
+
+Each component maps to an explicit controller class that enforces strict boundaries between the interface, central router, and hospital storage. Table~\ref{tab:crc_design} presents the Class-Responsibility-Collaborator (CRC) mapping for the core system classes. Grouping responsibilities this way keeps user-facing views cleanly separated from privacy enforcement and cryptographic signing, so interface changes never weaken local data isolation.
+
+\begin{longtable}{|>{\raggedright\arraybackslash}p{2.3cm}|>{\raggedright\arraybackslash}p{4.6cm}|>{\raggedright\arraybackslash}p{4.3cm}|>{\raggedright\arraybackslash}p{2.8cm}|}
+    \caption{Component and Class-Responsibility-Collaborator (CRC) mapping}
+    \label{tab:crc_design}\\
+    \hline
+    \textbf{Component} & \textbf{Core Class} & \textbf{Responsibilities} & \textbf{Collaborators} \\
+    \hline
+    \endfirsthead
+    \hline
+    \textbf{Component} & \textbf{Module Role} & \textbf{Responsibilities} & \textbf{Collaborators} \\
+    \hline
+    \endhead
+    Hospital Node Controller & Node Manager & Handles local patient records, login checks, Ed25519 signing, query limits, and $k$-anonymity rules. & Login Guard, Signing Module, Local Store, Risk Engine \\ \hline
+    Privacy \& GEO Pipeline & Privacy Scrubber & Strips names, IDs, and dates, rounds ages to decades, builds BLUF cards, and runs leak checks. & Medical Taxonomy, Node Manager \\ \hline
+    Central Router & Query Router & Reads doctor questions, builds clean patient profiles, queries peers, and gathers answers. & Node Manager, Peer Ranker, Language Client \\ \hline
+    Literature Grounding & Literature Client & Searches live PubMed abstracts (7-day cache) and matches indexed MedQuAD FAQs. & Query Router, Vector Index \\ \hline
+    Predictive Analytics & Risk \& Recovery Engine & Trains local Logistic and Ridge models for readmission and recovery, and flags 2-$\sigma$ spikes. & Node Manager, Local Store \\ \hline
+    Medical Imaging AI & Scan Explainer & Blacks out scan corners, checks four brain conditions, draws Grad-CAM maps, and warns on drugs. & Drug Guardrails, Report Builder \\ \hline
+    Unified LLM Wrapper & Language Model Client & Sends cleaned summaries to Google Gemini and switches to a built-in template if it times out. & Query Router, Clinical Interface \\ \hline
+\end{longtable}
+
+\newpage
+\section{Methodology}
+
+We built the platform in five incremental phases paired with automated regression testing at every step. First, we built the isolated per-hospital SQLite schemas, salted Scrypt password verification, Ed25519 node identity keypairs, and replay-nonce checks so that cross-hospital isolation could be verified before any AI modules were added. Second, we built the three-stage PII scrubber, fail-closed spaCy NER gate, GEO BLUF Markdown templates, and post-scrub leak detector, confirming that drug dosages remained intact while personal identifiers were blocked.
+
+In the third phase, we added clinical concept routing, 7-day cached NCBI PubMed lookups, deduplicated NIH MedQuAD indexing, and citation-bound answer synthesis across local, peer, and public panels. In the fourth phase, we trained per-hospital Logistic Regression and Ridge Regression models with 5-fold cross-validation, added 2-$\sigma$ weekly outbreak detection, built the offline pure-NumPy/SciPy CT/MRI classifier with Grad-CAM overlays and drug guardrails, and added A4 printable prescriptions. Finally, we packaged the entire application into a reproducible container image with pre-seeded hospital cohorts and deployed it live over HTTPS on Railway.
+
+\section{Database Design}
+
+Each hospital node maintains its own isolated SQLite database containing nine structured tables summarized in Table~\ref{tab:db_schema}. Keeping credentials, nonces, audit logs, and clinical cards inside separate per-hospital databases ensures that no single query can read across institutional boundaries. Storing failed login attempts and active session tokens alongside cryptographic nonces inside each node lets authentication and replay protection run locally without relying on a shared central session server. Separating the append-only audit trail from the clinical card store also allows administrators to review blocked submissions and peer query rates without opening patient-level clinical notes. In addition, saving readmission risk and recovery-day predictions in a dedicated local table keeps analytics dashboards responsive without recomputing features on every page load.
+
+\begin{table}[H]
+\centering
+\caption{Isolated per-hospital SQLite database schema with data types and scale}
+\label{tab:db_schema}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{3.1cm}|>{\raggedright\arraybackslash}p{4.0cm}|>{\raggedright\arraybackslash}p{7.1cm}|}
+\hline
+\textbf{Store Section} & \textbf{Data Types \& Scale} & \textbf{Stored Data \& Security Role} \\ \hline
+Clinical Cards & Text, Integer, Decimal; 350 rows/node (1,050 total) & Scrubbed clinical cards, diagnosis tags, outcomes, and sharing status \\ \hline
+Password Store & Text (32 B salt, 64 B hash); 1 row/node & Salted Scrypt password hashes used to check hospital logins \\ \hline
+Failed Login Log & Decimal timestamps; rolling 180 s window & Timestamps of failed logins for the 5-attempt / 3-minute lockout \\ \hline
+Active Sessions & Text (256-bit token), Decimal expiry & Active login tokens and when each clinician session expires \\ \hline
+Signing Keys & Text, Binary (32 B Ed25519 key); 1 row/node & Local hospital Ed25519 signing keys and node name \\ \hline
+Nonce History & Text UUID nonce, Decimal timestamp & Used request nonces so old peer messages cannot be replayed \\ \hline
+Peer Query Log & Text requester, Decimal timestamps ($\le 30$/hr) & Hourly query timestamps to keep peers within 30 requests/hr \\ \hline
+Audit Trail & Integer ID, Text summary; append-only & Append-only log of saved cases, peer queries, and blocked entries \\ \hline
+Risk Predictions & Text ID, Decimal risk, Text summary; 861+ rows & Saved local 30-day readmission risk and recovery-day estimates \\ \hline
+\end{tabular}
+\end{table}

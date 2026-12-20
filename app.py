@@ -68,6 +68,12 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
+# Sync theme state before injecting styles
+if "ui_theme" not in st.session_state:
+    st.session_state["ui_theme"] = "dark"
+if "theme_light_toggle" in st.session_state:
+    st.session_state["ui_theme"] = "light" if st.session_state["theme_light_toggle"] else "dark"
+
 # Inject CSS styles and voice dictation hooks
 inject_styles()
 inject_voice_buttons()
@@ -79,6 +85,13 @@ authenticated_hospital = require_login()
 with st.sidebar:
     st.markdown('<div class="title-gradient">SAMHITA-AI</div>', unsafe_allow_html=True)
     st.caption("Doctor's and Clinical Support System")
+    _light_on = st.toggle(
+        "☀️ Light Theme",
+        value=(st.session_state.get("ui_theme", "dark") == "light"),
+        key="theme_light_toggle",
+        help="Switch between Dark and Light clinical interface themes.",
+    )
+    st.session_state["ui_theme"] = "light" if _light_on else "dark"
 
     if authenticated_hospital:
         if "active_nav" not in st.session_state or st.session_state["active_nav"] not in NAV_ITEMS:
