@@ -6,3 +6,8 @@ __pycache__/
 .pytest_cache/
 .DS_Store
 .seed_credentials.txt
+report_chapters_pdf/
+report_text_chunks/
+SAMHITA_AI_Overleaf_Report.zip
+SAMHITA_AI_Report_BW_Pages.pdf
+SAMHITA_AI_Report_COLOR_Pages.pdf
