@@ -550,7 +550,9 @@ html, body, [class*="css"] {
     box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35) !important;
 }
 
-[data-testid="stFormSubmitButton"] button[kind="primary"] {
+[data-testid="stFormSubmitButton"] button,
+[data-testid="stFormSubmitButton"] button[kind="primary"],
+button[data-testid="stBaseButton-primaryFormSubmit"] {
     background: linear-gradient(90deg, #4F46E5 0%, #0EA5E9 55%, #14B8A6 100%) !important;
     border: none !important;
     color: #FFFFFF !important;
@@ -559,7 +561,8 @@ html, body, [class*="css"] {
     box-shadow: 0 6px 18px rgba(79, 70, 229, 0.35) !important;
     transition: transform 0.15s ease, filter 0.15s ease !important;
 }
-[data-testid="stFormSubmitButton"] button[kind="primary"]:hover {
+[data-testid="stFormSubmitButton"] button:hover,
+button[data-testid="stBaseButton-primaryFormSubmit"]:hover {
     filter: brightness(1.08);
     transform: translateY(-1px);
 }

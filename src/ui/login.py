@@ -1,10 +1,31 @@
 import html
+import os
 import time
 from typing import Optional
 import streamlit as st
 import streamlit.components.v1 as components
 import config
 from src.node.node import get_node
+
+
+def _get_demo_code_hint(hospital: str) -> Optional[str]:
+    """Return the configured demo passcode for display only when DEMO_MODE is active."""
+    if os.getenv("DEMO_MODE", "1").lower() not in ("1", "true", "yes"):
+        return None
+    env_code = os.getenv("SEED_NODE_CODE", "").strip()
+    if env_code:
+        return env_code
+    cred_file = config.DATA_DIR / ".seed_credentials.txt"
+    if cred_file.exists():
+        try:
+            for line in cred_file.read_text(encoding="utf-8").splitlines():
+                if ":" in line:
+                    hosp, code = line.split(":", 1)
+                    if hosp.strip() == hospital and code.strip():
+                        return code.strip()
+        except Exception:
+            pass
+    return None
 
 
 def _play_access_granted_motion(hospital: str) -> None:
@@ -178,18 +199,35 @@ def require_login() -> Optional[str]:
                 'box-shadow:0 4px 12px rgba(79,70,229,0.45);">S</div>'
                 '<span style="font-size:15px;font-weight:700;color:#F8FAFC;letter-spacing:-0.01em;">SAMHITA-AI</span>'
                 '</div>'
-                '<div style="margin:14px 0;display:flex;justify-content:center;">'
-                '<svg viewBox="0 0 260 150" width="100%" height="145" xmlns="http://www.w3.org/2000/svg">'
-                '<defs><linearGradient id="waveGrad" x1="0%" y1="0%" x2="100%" y2="100%">'
-                '<stop offset="0%" stop-color="#A78BFA" stop-opacity="0.8"/>'
-                '<stop offset="50%" stop-color="#38BDF8" stop-opacity="0.7"/>'
-                '<stop offset="100%" stop-color="#2DD4BF" stop-opacity="0.85"/>'
-                '</linearGradient></defs>'
-                '<path d="M40,85 C30,45 75,20 120,30 C165,40 215,20 225,65 C235,110 185,135 135,125 C85,115 50,125 40,85 Z" fill="none" stroke="url(#waveGrad)" stroke-width="1.3" opacity="0.35"/>'
-                '<path d="M52,83 C44,50 82,28 122,37 C162,46 205,29 214,67 C223,105 179,126 135,117 C91,108 60,116 52,83 Z" fill="none" stroke="url(#waveGrad)" stroke-width="1.3" opacity="0.5"/>'
-                '<path d="M64,81 C58,55 89,37 124,44 C159,51 195,38 203,69 C211,100 173,117 135,109 C97,101 70,107 64,81 Z" fill="none" stroke="url(#waveGrad)" stroke-width="1.3" opacity="0.65"/>'
-                '<path d="M76,79 C72,60 96,46 126,51 C156,56 185,47 192,71 C199,95 167,108 135,101 C103,94 80,98 76,79 Z" fill="none" stroke="url(#waveGrad)" stroke-width="1.4" opacity="0.85"/>'
-                '<path d="M88,77 C86,65 103,55 128,58 C153,61 175,56 181,73 C187,90 161,99 135,93 C109,87 90,89 88,77 Z" fill="none" stroke="url(#waveGrad)" stroke-width="1.5"/>'
+                '<div style="margin:10px 0;display:flex;justify-content:center;">'
+                '<svg viewBox="0 0 260 155" width="100%" height="150" xmlns="http://www.w3.org/2000/svg">'
+                '<defs>'
+                '<linearGradient id="stethGrad" x1="0%" y1="0%" x2="100%" y2="100%">'
+                '<stop offset="0%" stop-color="#A78BFA"/>'
+                '<stop offset="50%" stop-color="#38BDF8"/>'
+                '<stop offset="100%" stop-color="#2DD4BF"/>'
+                '</linearGradient>'
+                '<filter id="softGlow" x="-20%" y="-20%" width="140%" height="140%">'
+                '<feGaussianBlur stdDeviation="2.5" result="blur"/>'
+                '<feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>'
+                '</filter>'
+                '</defs>'
+                '<!-- Subtle ECG Heartbeat Pulse Line -->'
+                '<path d="M12,86 L62,86 L72,86 L79,68 L87,104 L95,52 L103,96 L110,86 L152,86" '
+                'fill="none" stroke="url(#stethGrad)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" opacity="0.35"/>'
+                '<!-- Stethoscope Earpieces -->'
+                '<circle cx="72" cy="24" r="4.5" fill="#A78BFA"/>'
+                '<circle cx="132" cy="24" r="4.5" fill="#38BDF8"/>'
+                '<!-- Binaural Tubes -->'
+                '<path d="M72,28 L72,54 C72,84 102,94 102,94 C102,94 132,84 132,54 L132,28" '
+                'fill="none" stroke="url(#stethGrad)" stroke-width="4" stroke-linecap="round" filter="url(#softGlow)"/>'
+                '<!-- Flexible Acoustic Tubing -->'
+                '<path d="M102,94 L102,112 C102,136 132,142 156,136 C180,130 190,112 190,94 L190,74" '
+                'fill="none" stroke="url(#stethGrad)" stroke-width="4" stroke-linecap="round" filter="url(#softGlow)"/>'
+                '<!-- Chestpiece Diaphragm -->'
+                '<circle cx="190" cy="60" r="17" fill="#0F172A" stroke="url(#stethGrad)" stroke-width="3.5" filter="url(#softGlow)"/>'
+                '<circle cx="190" cy="60" r="9" fill="none" stroke="#2DD4BF" stroke-width="1.6" opacity="0.85"/>'
+                '<circle cx="190" cy="60" r="3.5" fill="#2DD4BF"/>'
                 '</svg></div>'
                 '<div>'
                 '<div style="font-size:26px;font-weight:800;line-height:1.15;color:#FFFFFF;letter-spacing:-0.02em;">'
@@ -286,13 +324,22 @@ def require_login() -> Optional[str]:
                         else:
                             st.error("Failed to set access code. Please try again.")
             else:
+                demo_hint = _get_demo_code_hint(selected_hospital)
+                code_placeholder = f"Demo code: {demo_hint}" if demo_hint else "Enter your hospital login code"
                 with st.form("login_auth_form", clear_on_submit=False):
                     code = st.text_input(
                         "Access Code",
                         type="password",
-                        placeholder="Enter your hospital login code",
+                        placeholder=code_placeholder,
                         key="login_existing_code",
                     )
+                    if demo_hint:
+                        st.markdown(
+                            f'<div style="font-size:12px;color:var(--muted);margin:-6px 0 10px 2px;">'
+                            f'🔑 Demo Access Code: <code style="color:var(--primary);font-weight:700;">{html.escape(demo_hint)}</code>'
+                            f'</div>',
+                            unsafe_allow_html=True,
+                        )
                     login_submitted = st.form_submit_button(
                         "Sign in securely →",
                         type="primary",
